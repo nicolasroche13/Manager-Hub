@@ -1,22 +1,28 @@
 /**
- * Source unique des données. En V1, ces fonctions appelleront l'API REST :
- * les pages n'ont pas à savoir où les données sont conservées.
+ * Source unique des données pour les pages. Chaque modification s'affiche tout de suite,
+ * puis part vers l'API (sync.ts) ou vers le navigateur dans la démo.
  */
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { addDays, addMonth, today } from "./dates";
 import { seed } from "./seed";
-import type { Collection, Data, Task } from "./types";
+import { COLLECTIONS, type Collection, type Data, type Task } from "./types";
 import { newId } from "./utils";
 
+/** Démo : un seul fichier HTML, données fictives, stockage du navigateur. */
+export const DEMO = import.meta.env.MODE === "single";
 const KEY = "manager-hub:v1";
-const COLLECTIONS: Collection[] = ["people", "tasks", "commitments", "objectives", "skills", "ratings", "trainings", "areas", "notes"];
 
 const isData = (value: unknown): value is Data =>
   !!value && typeof value === "object" && "settings" in value &&
   COLLECTIONS.every((name) => Array.isArray((value as Record<string, unknown>)[name]));
 
-function load(): Data {
+const empty = (): Data => ({
+  people: [], tasks: [], commitments: [], objectives: [], skills: [], ratings: [], trainings: [], areas: [], notes: [],
+  settings: { theme: "system", budget: false, budgetTotal: 0 },
+});
+
+function loadDemo(): Data {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "null");
     if (isData(saved)) return saved;
@@ -26,19 +32,28 @@ function load(): Data {
   return seed();
 }
 
-let data = load();
-let warned = false;
+let data = DEMO ? loadDemo() : empty();
 const listeners = new Set<() => void>();
-
-function commit(next: Data) {
-  data = next;
+let onChange = () => {
   try {
     localStorage.setItem(KEY, JSON.stringify(data));
   } catch {
-    if (!warned) toast.error("Modifications non conservées : le stockage du navigateur est plein ou bloqué.");
-    warned = true;
+    toast.error("Le stockage du navigateur est plein ou bloqué.", { id: "storage" });
   }
+};
+
+/** Remplace la destination des modifications (voir sync.ts). */
+export const setPersistence = (handler: () => void) => { onChange = handler; };
+
+/** Affiche des données venues du serveur, sans les renvoyer. */
+export function show(next: Data) {
+  data = next;
   listeners.forEach((notify) => notify());
+}
+
+function commit(next: Data) {
+  show(next);
+  onChange();
 }
 
 export const getData = () => data;
@@ -55,14 +70,22 @@ export function change(edit: (draft: Data) => void, message?: string) {
   const draft = structuredClone(data);
   edit(draft);
   commit(draft);
-  if (message) toast(message, { action: { label: "Annuler", onClick: () => commit(before) } });
+  if (!message) return;
+  const after = data;
+  toast(message, {
+    action: {
+      label: "Annuler",
+      // Autre chose a changé depuis : revenir en arrière l'effacerait aussi.
+      onClick: () => (data === after ? commit(before) : toast.error("Impossible d’annuler : d’autres modifications ont suivi.")),
+    },
+  });
 }
 
 export function save<C extends Collection>(collection: C, item: Data[C][number], message?: string) {
   change((draft) => {
     const list = draft[collection] as { id: string }[];
     const index = list.findIndex((other) => other.id === item.id);
-    if (index < 0) list.unshift(item);
+    if (index < 0) list.push(item);
     else list[index] = item;
   }, message);
 }
@@ -117,7 +140,7 @@ export function toggleTask(task: Task) {
       let due = NEXT[task.repeat](task.due || today());
       while (due <= today()) due = NEXT[task.repeat](due);
       target.repeat = "none";
-      draft.tasks.unshift({
+      draft.tasks.push({
         ...structuredClone(task), id: newId(), due, status: "todo",
         subtasks: task.subtasks.map((s) => ({ ...s, done: false })),
       });

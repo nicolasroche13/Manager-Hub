@@ -6,7 +6,8 @@ import { Search } from "@/components/Search";
 import { Button } from "@/components/ui/button";
 import { Menu } from "@/components/ui/menu";
 import { useRoute } from "@/lib/router";
-import { change, useData } from "@/lib/store";
+import { change, DEMO, useData } from "@/lib/store";
+import { useSync } from "@/lib/sync";
 import { cn } from "@/lib/utils";
 import { Commitments } from "@/pages/Commitments";
 import { Dashboard } from "@/pages/Dashboard";
@@ -36,8 +37,13 @@ const NAV = [
   ] },
 ];
 
+function SaveStatus() {
+  const { saving, problem } = useSync();
+  return <p role="status" className="px-3 pt-3 pb-1 text-[13px] text-white/75">{problem ? "Non enregistré, nouvel essai en cours" : saving ? "Enregistrement…" : "Enregistré"}</p>;
+}
+
 /** Applique le thème choisi et suit celui du système en mode automatique. */
-function useTheme(theme: "light" | "dark" | "system") {
+export function useTheme(theme: "light" | "dark" | "system") {
   const [dark, setDark] = useState(false);
   useEffect(() => {
     const query = matchMedia("(prefers-color-scheme: dark)");
@@ -96,7 +102,7 @@ export function App() {
           ))}
         </nav>
         <a href="#reglages" aria-current={active === "reglages" ? "page" : undefined} className={link("reglages")}><Settings className="size-[18px]" />Réglages</a>
-        <p className="px-3 pt-3 pb-1 text-[13px] text-white/75">Maquette, données fictives</p>
+        {DEMO ? <p className="px-3 pt-3 pb-1 text-[13px] text-white/75">Démo, données fictives</p> : <SaveStatus />}
       </aside>
 
       <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b bg-background px-4 md:px-8">

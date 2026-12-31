@@ -3,7 +3,7 @@ import { Avatar, Badge, Empty, PageHeader, RowActions, Section } from "@/compone
 import { openForm } from "@/components/forms";
 import { Button } from "@/components/ui/button";
 import { change, isFragile, remove, useData } from "@/lib/store";
-import { cn, plural } from "@/lib/utils";
+import { cn, plural, shortName } from "@/lib/utils";
 
 const ROLE = { lead: ["R", "Référent", "bg-primary text-primary-foreground"], backup: ["S", "Suppléant", "bg-(--level-2) text-(--level-ink-low)"], other: ["•", "Peut intervenir", "bg-(--level-1) text-(--level-ink-low)"] } as const;
 
@@ -33,7 +33,7 @@ export function Organization() {
               <table className="w-full min-w-[900px] border-separate border-spacing-0">
                 <thead><tr>
                   <th scope="col" className="sticky left-0 z-10 w-[210px] border-b bg-card px-4 py-3 text-left text-sm font-medium">Périmètre</th>
-                  {people.map((p) => <th key={p.id} scope="col" className="border-b px-1 py-3 text-[13px] font-medium"><a href={`#collaborateurs-${p.id}`} className="grid justify-items-center gap-1 hover:underline"><Avatar person={p} size={32} />{p.name.split(" ")[0]}</a></th>)}
+                  {people.map((p) => <th key={p.id} scope="col" className="border-b px-1 py-3 text-[13px] font-medium"><a href={`#collaborateurs-${p.id}`} className="grid justify-items-center gap-1 hover:underline"><Avatar person={p} size={32} /><span className="whitespace-nowrap">{shortName(p, people)}</span></a></th>)}
                   <th className="border-b"><span className="sr-only">Actions</span></th>
                 </tr></thead>
                 <tbody>

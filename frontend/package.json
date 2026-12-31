@@ -1,13 +1,12 @@
 {
   "name": "manager-hub",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:single": "tsc --noEmit && vite build --mode single --outDir dist-single",
-    "preview": "vite preview"
+    "build:single": "tsc --noEmit && vite build --mode single --outDir dist-single"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^6.0.1",

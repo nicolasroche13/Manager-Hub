@@ -1,4 +1,4 @@
-import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Avatar, Badge, Empty, Panel, Section } from "@/components/bits";
 import { Confirm, openForm, toggleStep } from "@/components/forms";
@@ -8,8 +8,9 @@ import { CommitmentRow, NoteComposer, NoteRow, TaskRow } from "@/components/rows
 import { TrainingRow } from "@/components/trainings";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
+import { downloadJson } from "@/lib/download";
 import { go } from "@/lib/router";
-import { byDue, levelOf, remove, useData } from "@/lib/store";
+import { byDue, DEMO, levelOf, remove, useData } from "@/lib/store";
 import { LEVELS } from "@/lib/types";
 
 type View = "follow" | "notes" | "goals" | "growth";
@@ -54,6 +55,7 @@ export function PersonPage({ id }: { id: string }) {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => openForm("people", person)}><Pencil />Modifier</Button>
+          {!DEMO && <Button variant="outline" size="icon" className="md:size-10" aria-label="Exporter la fiche" title="Exporter tout ce qui concerne cette personne" onClick={() => downloadJson(`fiche-${person.name}`, { person, notes, commitments, tasks: mine(data.tasks), objectives: goals, trainings, ratings: mine(data.ratings), areas: data.areas.filter((a) => [a.leadId, a.backupId, ...a.otherIds].includes(id)) })}><Download /></Button>}
           <Button variant="outline" size="icon" className="md:size-10" aria-label="Supprimer la fiche" onClick={() => setConfirm(true)}><Trash2 /></Button>
         </div>
       </div>

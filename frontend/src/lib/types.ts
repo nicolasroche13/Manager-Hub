@@ -108,6 +108,8 @@ export type Data = {
 
 export type Collection = Exclude<keyof Data, "settings">;
 
+export const COLLECTIONS: Collection[] = ["people", "tasks", "commitments", "objectives", "skills", "ratings", "trainings", "areas", "notes"];
+
 export const PRIORITY: Record<Priority, string> = { high: "Haute", normal: "Normale", low: "Basse" };
 export const REPEAT: Record<Repeat, string> = {
   none: "Jamais",

@@ -8,7 +8,7 @@ import { Menu } from "@/components/ui/menu";
 import { daysUntil } from "@/lib/dates";
 import { coverage, historyOf, levelOf, remove, useData } from "@/lib/store";
 import { LEVELS } from "@/lib/types";
-import { plural } from "@/lib/utils";
+import { plural, shortName } from "@/lib/utils";
 
 export function Skills() {
   const data = useData();
@@ -37,7 +37,7 @@ export function Skills() {
                 <th scope="col" className="sticky left-0 z-10 w-[190px] border-b bg-card px-4 py-3 text-left text-sm font-medium">Compétence</th>
                 {data.people.map((p) => (
                   <th key={p.id} scope="col" className="w-[68px] border-b px-1 py-3 text-center text-[13px] font-medium">
-                    <a href={`#collaborateurs-${p.id}`} className="grid justify-items-center gap-1 hover:underline"><Avatar person={p} size={32} />{p.name.split(" ")[0]}</a>
+                    <a href={`#collaborateurs-${p.id}`} className="grid justify-items-center gap-1 hover:underline"><Avatar person={p} size={32} /><span className="whitespace-nowrap">{shortName(p, data.people)}</span></a>
                   </th>
                 ))}
                 <th scope="col" className="border-b px-4 py-3 text-left text-sm font-medium">Autonomes</th>
@@ -74,7 +74,7 @@ export function Skills() {
                           );
                         })}
                         <td className="px-4 whitespace-nowrap">{count < s.needed ? <Badge tone="wait">{count} sur {s.needed} souhaités</Badge> : <span className="text-muted-foreground">{count}</span>}</td>
-                        <td className="px-4 text-sm">{experts.length ? experts.map((p) => p.name.split(" ")[0]).join(", ") : <span className="text-muted-foreground">Aucun</span>}</td>
+                        <td className="px-4 text-sm">{experts.length ? experts.map((p) => shortName(p, data.people)).join(", ") : <span className="text-muted-foreground">Aucun</span>}</td>
                       </tr>
                     );
                   })}

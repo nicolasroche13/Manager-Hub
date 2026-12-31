@@ -9,8 +9,7 @@ import { viteSingleFile } from "vite-plugin-singlefile";
 export default defineConfig(({ mode }) => ({
   base: "./",
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  server: { host: "127.0.0.1", port: 5173, strictPort: true },
-  preview: { host: "127.0.0.1", port: 4173, strictPort: true },
+  server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy: { "/api": "http://127.0.0.1:8765" } },
   plugins: [
     react(),
     tailwindcss(),
@@ -19,7 +18,7 @@ export default defineConfig(({ mode }) => ({
       : VitePWA({
           registerType: "autoUpdate",
           injectRegister: "script-defer",
-          workbox: { globPatterns: ["**/*.{js,css,html,svg,png,woff2}"] },
+          workbox: { navigateFallbackDenylist: [/^\/api/], globPatterns: ["**/*.{js,css,html,svg,png,woff2}"] },
           manifest: {
             name: "Manager Hub",
             short_name: "Manager Hub",
