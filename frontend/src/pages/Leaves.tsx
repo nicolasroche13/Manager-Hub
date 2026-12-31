@@ -2,11 +2,12 @@ import { ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
 import { useState } from "react";
 import { Avatar, Empty, PageHeader, Progress, Section } from "@/components/bits";
 import { openForm } from "@/components/forms";
+import { RestAlerts } from "@/components/rest";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/fields";
 import { addDays, addMonth, shortDate, today } from "@/lib/dates";
-import { daysByMonth, firstMonth, formatDays, holidayName, isWorked, leaveOn, REST_PER_MONTH, restDue, restToPlan, sum } from "@/lib/leave";
+import { daysByMonth, formatDays, holidayName, isWorked, leaveOn, leavePeriod, paidLeaveTaken, REST_PER_MONTH, restDue, restStatus, sum } from "@/lib/leave";
 import { change, useData } from "@/lib/store";
 import { LEAVE, type Leave } from "@/lib/types";
 import { cn, shortName } from "@/lib/utils";
@@ -37,8 +38,10 @@ export function Leaves() {
   const days: string[] = [];
   for (let d = first; d.slice(0, 7) === first.slice(0, 7); d = addDays(d, 1)) days.push(d);
   const concerned = data.people.filter((p) => p.restDays > 0);
-  const toPlan = restToPlan(data, first);
-  const from = firstMonth(year, data.settings.restSince);
+  const status = restStatus(data, first);
+  const since = data.settings.restSince;
+  const period = leavePeriod(first);
+  const isCurrent = first.slice(0, 7) === now.slice(0, 7);
 
   if (!data.people.length) return <><PageHeader title="Congés" /><Empty>Ajoute d’abord tes collaborateurs.</Empty></>;
 
@@ -98,50 +101,53 @@ export function Leaves() {
       <Section title={`Repos à poser en ${year}`}>
         {concerned.length ? (
           <>
-            <p className="mb-3 max-w-[70ch] text-muted-foreground">
-              {toPlan.length
-                ? <>À poser d’ici fin {monthName(first).toLowerCase()}, reports compris : <strong className="text-foreground">{toPlan.map(({ person, missing }) => `${shortName(person, data.people)} (${formatDays(missing)})`).join(", ")}</strong>.</>
-                : month - 1 < from ? "Le suivi n’a pas encore commencé ce mois-là." : `Tout est posé jusqu’à fin ${monthName(first).toLowerCase()}.`}
-            </p>
+            {isCurrent && status.length > 0 ? <RestAlerts status={status} /> : (
+              <p className="mb-3 max-w-[70ch] text-muted-foreground">
+                {status.length
+                  ? <>À poser d’ici fin {monthName(first).toLowerCase()}, reports compris : <strong className="text-foreground">{status.map((x) => `${shortName(x.person, data.people)} (${formatDays(x.late + x.month)})`).join(", ")}</strong>.</>
+                  : first < since ? "Le suivi n’a pas encore commencé ce mois-là." : `Tout est posé jusqu’à fin ${monthName(first).toLowerCase()}.`}
+              </p>
+            )}
             <div className="relative overflow-x-auto rounded-xl border bg-card">
               <table className="w-full min-w-[860px] border-separate border-spacing-0 text-sm">
                 <thead><tr>
                   <th scope="col" className="sticky left-0 z-10 min-w-[120px] border-b bg-card px-3 py-2 text-left font-medium">Équipe</th>
                   {MONTHS.map((m, i) => <th key={m} scope="col" className="border-b p-1 text-center font-medium"><button type="button" aria-pressed={i === month - 1} onClick={() => setFirst(`${year}-${String(i + 1).padStart(2, "0")}-01`)} className={cn("h-9 w-full rounded-md hover:bg-muted", i === month - 1 && "text-primary underline underline-offset-4")}>{m}</button></th>)}
                   <th scope="col" className="border-b px-3 py-2 text-right font-medium">Posés</th>
-                  <th scope="col" className="border-b px-3 py-2 text-right font-medium">Restants</th>
+                  <th scope="col" className="border-b px-3 py-2 text-right font-medium">À poser</th>
                 </tr></thead>
                 <tbody>
                   {concerned.map((p) => {
                     const months = daysByMonth(data, p.id, year, "rest");
                     const total = sum(months);
+                    const left = restDue(data, p, since, year, 11);
                     return (
                       <tr key={p.id}>
                         <th scope="row" className="sticky left-0 z-10 bg-card px-3 text-left font-medium whitespace-nowrap">{shortName(p, data.people)}</th>
                         {months.map((n, i) => {
-                          const due = restDue(months, i, p.restDays, from);
+                          const due = restDue(data, p, since, year, i);
                           const when = `${year}-${String(i + 1).padStart(2, "0")}`;
                           const current = now.slice(0, 7);
                           const tone = !due ? (n ? "bg-good-soft text-good" : "text-muted-foreground") : when < current ? "bg-wait-soft text-wait" : when === current ? "bg-late-soft text-late" : "text-muted-foreground";
-                          return <td key={i} className="p-0.5 text-center"><span title={due ? `${formatDays(due)} à poser fin ${MONTHS[i]}` : undefined} className={cn("grid h-9 place-items-center rounded-md font-medium tabular-nums", tone)}>{i < from && !n ? "–" : n.toLocaleString("fr-FR")}{due > 0 && when <= current && <span className="sr-only">, {formatDays(due)} à poser, reports compris</span>}</span></td>;
+                          return <td key={i} className="p-0.5 text-center"><span title={due ? `${formatDays(due)} à poser fin ${MONTHS[i]}` : undefined} className={cn("grid h-9 place-items-center rounded-md font-medium tabular-nums", tone)}>{when < since.slice(0, 7) && !n ? "–" : n.toLocaleString("fr-FR")}{due > 0 && when <= current && <span className="sr-only">, {formatDays(due)} à poser, reports compris</span>}</span></td>;
                         })}
                         <td className="px-3 text-right font-semibold tabular-nums">{total.toLocaleString("fr-FR")} / {p.restDays}</td>
-                        <td className="px-3 text-right tabular-nums">{Math.max(0, p.restDays - total).toLocaleString("fr-FR")}</td>
+                        <td className="px-3 text-right tabular-nums">{left.toLocaleString("fr-FR")}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-sm text-muted-foreground">{REST_PER_MONTH} jours par mois, jusqu’au total de l’année. Rouge : à poser ce mois-ci. Jaune : non posé, reporté sur la suite. Vert : à jour.</p>
+            <p className="mt-3 text-sm text-muted-foreground">{REST_PER_MONTH} jours par mois, jusqu’au total de l’année. Rouge : à poser ce mois-ci. Jaune : non posé, reporté. Vert : à jour. Un retard passe aussi d’une année à l’autre.</p>
           </>
         ) : <Empty>Personne n’a encore de repos à poser. Indique qui est concerné avec « Jours par personne ».</Empty>}
       </Section>
 
-      <Section title={`Congés payés en ${year}`} className="mt-10">
+      <Section title={`Congés payés, juin ${period.start} à mai ${period.start + 1}`} className="mt-10">
         <ul className="grid gap-x-10 gap-y-4 md:grid-cols-2">
           {data.people.map((p) => {
-            const taken = sum(daysByMonth(data, p.id, year, "leave"));
+            const taken = paidLeaveTaken(data, p.id, first);
             const left = p.leaveDays - taken;
             return (
               <li key={p.id}>

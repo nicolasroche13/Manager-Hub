@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { downloadJson } from "@/lib/download";
 import { today } from "@/lib/dates";
-import { daysByMonth, sum } from "@/lib/leave";
+import { daysByMonth, leavePeriod, paidLeaveTaken, sum } from "@/lib/leave";
 import { go } from "@/lib/router";
 import { byDue, DEMO, levelOf, remove, useData } from "@/lib/store";
 import { LEVELS } from "@/lib/types";
@@ -34,7 +34,8 @@ export function PersonPage({ id }: { id: string }) {
 
   const year = Number(today().slice(0, 4));
   const rest = sum(daysByMonth(data, id, year, "rest"));
-  const leaves = sum(daysByMonth(data, id, year, "leave"));
+  const period = leavePeriod(today());
+  const leaves = paidLeaveTaken(data, id, today());
   const mine = <T extends { personId: string }>(list: T[]) => list.filter((x) => x.personId === id);
   const commitments = mine(data.commitments).filter((c) => !c.done).sort(byDue);
   const tasks = mine(data.tasks).filter((t) => t.status !== "done").sort(byDue);
@@ -57,7 +58,7 @@ export function PersonPage({ id }: { id: string }) {
             {person.scope.map((s) => <Badge key={s} tone="blue">{s}</Badge>)}
             <Badge>Build {person.build} %, Run {100 - person.build} %</Badge>
           </p>
-          <p className="mt-2 text-sm"><a href="#conges" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{year} : {leaves.toLocaleString("fr-FR")} congés posés sur {person.leaveDays}{person.restDays > 0 && `, ${rest.toLocaleString("fr-FR")} repos sur ${person.restDays}`}</a></p>
+          <p className="mt-2 text-sm"><a href="#conges" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">Congés {period.start}-{period.start + 1} : {leaves.toLocaleString("fr-FR")} sur {person.leaveDays}{person.restDays > 0 && `. Repos ${year} : ${rest.toLocaleString("fr-FR")} sur ${person.restDays}`}</a></p>
           {areas.length > 0 && <p className="mt-2 text-sm text-muted-foreground">{areas.map((a) => `${a.name} (${a.leadId === id ? "référence" : "suppléance"})`).join(", ")}</p>}
         </div>
         <div className="flex gap-2">

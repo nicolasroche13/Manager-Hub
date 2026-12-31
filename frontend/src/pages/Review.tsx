@@ -2,13 +2,13 @@ import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { Avatar, Badge, Due, Empty, PageHeader, Panel, Progress, Section } from "@/components/bits";
 import { openForm } from "@/components/forms";
+import { RestAlerts } from "@/components/rest";
 import { CommitmentRow } from "@/components/rows";
 import { Button } from "@/components/ui/button";
 import { addDays, daysUntil, nextMonday, relativeDate, today } from "@/lib/dates";
-import { formatDays, restToPlan } from "@/lib/leave";
+import { restStatus } from "@/lib/leave";
 import { byDue, change, isToSee, lastExchange, save, toggleTask, useData } from "@/lib/store";
 import type { Task } from "@/lib/types";
-import { shortName } from "@/lib/utils";
 
 /** Une tâche à trier : la faire, la replanifier ou la modifier. */
 function SortRow({ task }: { task: Task }) {
@@ -41,7 +41,7 @@ export function Review() {
   const people = data.people.filter((p) => isToSee(data, p));
   const stale = data.objectives.filter((o) => o.progress < 100 && !o.updates.some((u) => daysUntil(u.date) > -30));
   const week = data.tasks.filter((t) => t.status === "todo" && t.due >= now && t.due <= addDays(now, 7)).sort(byDue);
-  const rest = restToPlan(data, now);
+  const rest = restStatus(data, now);
   const clear = !rest.length && !late.length && !waiting.length && !commitments.length && !people.length && !stale.length;
 
   return (
@@ -72,8 +72,8 @@ export function Review() {
           </Section>
         )}
         {rest.length > 0 && (
-          <Section title="Repos à poser d’ici la fin du mois" action={<a href="#conges" className="text-sm font-medium text-primary underline-offset-4 hover:underline">Voir les congés</a>}>
-            <p>{rest.map(({ person, missing }) => `${shortName(person, data.people)} (${formatDays(missing)})`).join(", ")}</p>
+          <Section title="Repos" action={<a href="#conges" className="text-sm font-medium text-primary underline-offset-4 hover:underline">Voir les congés</a>}>
+            <RestAlerts status={rest} />
           </Section>
         )}
         {stale.length > 0 && (
