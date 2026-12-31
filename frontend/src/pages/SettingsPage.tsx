@@ -2,6 +2,7 @@ import { Copy, Download, LogOut } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Filter, PageHeader, Section } from "@/components/bits";
+import { ApiTokens } from "@/components/api-tokens";
 import { Confirm } from "@/components/forms";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/fields";
@@ -46,6 +47,7 @@ export function SettingsPage() {
           </div>
         </Section>
       </div>
+      {!DEMO && <ApiTokens />}
       {!DEMO && <Button variant="outline" className="mt-10" disabled={saving} onClick={logout}><LogOut />Se déconnecter</Button>}
       {confirm === "reset" && <Confirm title="Utiliser les données fictives ?" description="Les données actuelles seront remplacées." action="Remplacer" onConfirm={reset} onClose={() => setConfirm(null)} />}
       {confirm === "clear" && <Confirm title="Tout effacer ?" description="Toutes les fiches, notes et tâches seront supprimées. Les sauvegardes déjà faites les contiennent encore." action="Tout effacer" onConfirm={clearAll} onClose={() => setConfirm(null)} />}

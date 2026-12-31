@@ -33,6 +33,10 @@ class Person(Item, Base):
     topics: Mapped[list] = mapped_column(JSON, server_default="[]")
     # Nombre de jours sans échange avant un rappel, 0 pour aucun rappel.
     touchpoint_days: Mapped[int] = mapped_column(server_default="30")
+    # Repos à poser par an, 0 si la personne n'est pas concernée.
+    rest_days: Mapped[int] = mapped_column(server_default="0")
+    # Congés payés par an.
+    leave_days: Mapped[int] = mapped_column(server_default="25")
 
 
 class Objective(Item, Base):
@@ -58,6 +62,7 @@ class Task(Item, Base):
     person_id: Mapped[str | None] = mapped_column(link("people"))
     objective_id: Mapped[str | None] = mapped_column(link("objectives"))
     done_on: Mapped[date | None]
+    tags: Mapped[list] = mapped_column(JSON, server_default="[]")
 
 
 class Commitment(Item, Base):
@@ -116,6 +121,17 @@ class Note(Item, Base):
     task_id: Mapped[str | None] = mapped_column(link("tasks"))
 
 
+class Leave(Item, Base):
+    """Absence : dates et nature seulement, jamais le motif."""
+
+    __tablename__ = "leaves"
+    person_id: Mapped[str] = mapped_column(link("people"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    start_on: Mapped[date]
+    end_on: Mapped[date]
+    half: Mapped[bool]
+
+
 class Workspace(Base):
     """Ligne unique : réglages, mot de passe et numéro de version des données."""
 
@@ -127,6 +143,8 @@ class Workspace(Base):
     budget: Mapped[bool]
     budget_total: Mapped[int]
     last_review: Mapped[date | None]
+    # Premier mois du suivi des repos : rien n'est réclamé avant.
+    rest_since: Mapped[date] = mapped_column(server_default="2027-01-01")
 
 
 class LoginSession(Base):
@@ -134,3 +152,16 @@ class LoginSession(Base):
     # Empreinte du jeton : la base seule ne permet pas de se connecter.
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     expires_at: Mapped[datetime]
+
+
+class ApiToken(Base):
+    """Clé d'un agent. Seule son empreinte est conservée."""
+
+    __tablename__ = "api_tokens"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    scopes: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime]
+    expires_at: Mapped[datetime | None]
+    last_used_at: Mapped[datetime | None]

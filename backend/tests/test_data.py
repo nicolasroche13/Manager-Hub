@@ -4,7 +4,8 @@ PERSON = {
     "id": "p1", "name": "Alice Exemple", "role": "", "responsibilities": "", "scope": ["Intune"],
     "build": 40, "aspirations": "", "photo": "",
     "plan": [{"id": "1", "text": "Étape", "done": False}],
-    "topics": [{"id": "1", "text": "Sujet", "done": True}], "touchpointDays": 14,
+    "topics": [{"id": "1", "text": "Sujet", "done": True}],
+    "touchpointDays": 14, "restDays": 22, "leaveDays": 27,
 }  # fmt: skip
 NOTE = {
     "id": "n1", "text": "Échange", "category": "Échange", "date": "2026-01-05",
@@ -13,6 +14,12 @@ NOTE = {
 OBJECTIVE = {
     "id": "o1", "title": "Objectif", "indicator": "", "personIds": ["p1"], "due": "",
     "progress": 20, "updates": [{"date": "2026-01-05", "progress": 20, "text": ""}],
+}  # fmt: skip
+
+
+LEAVE = {
+    "id": "l1", "personId": "p1", "kind": "rest", "startOn": "2027-01-04", "endOn": "2027-01-05",
+    "half": False,
 }  # fmt: skip
 
 
@@ -28,7 +35,7 @@ def read(client):
 
 def test_what_is_written_is_read_back_unchanged(client):
     # La note arrive avant la fiche qu'elle cite : l'ordre est libre dans un envoi.
-    items = {"notes": [NOTE], "people": [PERSON], "objectives": [OBJECTIVE]}
+    items = {"notes": [NOTE], "people": [PERSON], "objectives": [OBJECTIVE], "leaves": [LEAVE]}
     assert patch(client, 0, upsert=items) == {"revision": 1}
     snapshot = read(client)
     assert snapshot["revision"] == 1
@@ -82,13 +89,24 @@ def test_person_and_history_are_removed_together(client):
 
 def test_settings_are_saved(client):
     wanted = {"theme": "dark", "budget": True, "budgetTotal": 5000, "lastReview": "2026-01-09"}
+    wanted["restSince"] = "2027-03-01"
     patch(client, 0, settings=wanted)
     assert read(client)["data"]["settings"] == wanted
 
 
 def test_data_from_before_v0_4_is_accepted(client):
-    old = {k: v for k, v in PERSON.items() if k not in ("topics", "touchpointDays")}
+    added = {"topics", "touchpointDays", "restDays", "leaveDays"}
+    old = {k: v for k, v in PERSON.items() if k not in added}
     patch(client, 0, upsert={"people": [old]})
     person = read(client)["data"]["people"][0]
     assert person["topics"] == []
     assert person["touchpointDays"] == 30
+    assert (person["restDays"], person["leaveDays"]) == (0, 25)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"endOn": "2027-01-03"}, {"half": True}, {"endOn": "2030-01-01"}, {"kind": "maladie"}],
+)
+def test_invalid_leave_is_refused(client, change):
+    patch(client, 0, 422, upsert={"people": [PERSON], "leaves": [{**LEAVE, **change}]})

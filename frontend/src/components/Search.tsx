@@ -17,7 +17,7 @@ export function Search({ open, onClose }: { open: boolean; onClose: () => void }
   type Hit = { id: string; label: string; detail: string; run: () => void };
   const groups: [string, Hit[]][] = [
     ["Collaborateurs", data.people.map((p) => ({ id: p.id, label: p.name, detail: [p.role, ...p.scope, ...p.topics.map((t) => t.text)].filter(Boolean).join(", "), run: () => go("collaborateurs", p.id) }))],
-    ["Tâches", data.tasks.map((t) => ({ id: t.id, label: t.title, detail: [t.category, name(t.personId), t.notes].filter(Boolean).join(", "), run: () => openForm("tasks", t) }))],
+    ["Tâches", data.tasks.map((t) => ({ id: t.id, label: t.title, detail: [t.category, ...t.tags.map((x) => `@${x}`), name(t.personId), t.notes].filter(Boolean).join(", "), run: () => openForm("tasks", t) }))],
     ["Engagements", data.commitments.map((c) => ({ id: c.id, label: c.title, detail: name(c.personId) || c.contact, run: () => openForm("commitments", c) }))],
     ["Notes", data.notes.map((n) => ({ id: n.id, label: n.text, detail: [n.category, name(n.personId)].filter(Boolean).join(", "), run: () => openForm("notes", n) }))],
     ["Objectifs", data.objectives.map((o) => ({ id: o.id, label: o.title, detail: o.indicator, run: () => go("objectifs") }))],

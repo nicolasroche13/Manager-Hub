@@ -1,4 +1,4 @@
-import { BookOpen, CheckCircle2, Grid3x3, Handshake, LayoutDashboard, ListChecks, Menu as MenuIcon, Moon, Network, NotebookPen, Plus, MessageCircle, Search as SearchIcon, Settings, Sun, Target, Users, X } from "lucide-react";
+import { BookOpen, CalendarDays, CheckCircle2, Grid3x3, Handshake, LayoutDashboard, ListChecks, Menu as MenuIcon, Moon, Network, NotebookPen, Plus, MessageCircle, Search as SearchIcon, Settings, Sun, Target, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Toaster } from "sonner";
 import { TopicDialog } from "@/components/exchange";
@@ -12,6 +12,7 @@ import { useSync } from "@/lib/sync";
 import { cn } from "@/lib/utils";
 import { Commitments } from "@/pages/Commitments";
 import { Dashboard } from "@/pages/Dashboard";
+import { Leaves } from "@/pages/Leaves";
 import { Notes } from "@/pages/Notes";
 import { Objectives } from "@/pages/Objectives";
 import { Organization } from "@/pages/Organization";
@@ -36,13 +37,14 @@ const NAV = [
     { page: "objectifs", label: "Objectifs", icon: Target, view: Objectives },
     { page: "competences", label: "Compétences", icon: Grid3x3, view: Skills },
     { page: "formations", label: "Formations", icon: BookOpen, view: Trainings },
+    { page: "conges", label: "Congés", icon: CalendarDays, view: Leaves },
     { page: "organisation", label: "Organisation", icon: Network, view: Organization },
   ] },
 ];
 
 function SaveStatus() {
   const { saving, problem } = useSync();
-  return <p role="status" className="px-3 pt-3 pb-1 text-[13px] text-white/75">{problem ? "Non enregistré, nouvel essai en cours" : saving ? "Enregistrement…" : "Enregistré"}</p>;
+  return <p role="status" className="px-3 pb-1 text-[13px] text-white/75">{problem ? "Non enregistré, nouvel essai en cours" : saving ? "Enregistrement…" : "Enregistré"}</p>;
 }
 
 /** Applique le thème choisi et suit celui du système en mode automatique. */
@@ -106,6 +108,7 @@ export function App() {
           ))}
         </nav>
         <a href="#reglages" aria-current={active === "reglages" ? "page" : undefined} className={link("reglages")}><Settings className="size-[18px]" />Réglages</a>
+        <p className="px-3 pt-3 text-[13px] text-white/75">Version {__VERSION__}{import.meta.env.DEV && " (dev)"}</p>
         {DEMO ? <p className="px-3 pt-3 pb-1 text-[13px] text-white/75">Démo, données fictives</p> : <SaveStatus />}
       </aside>
 
@@ -122,6 +125,7 @@ export function App() {
             { label: "Tâche", icon: <CheckCircle2 />, onSelect: () => openForm("tasks") },
             ...(people.length ? [{ label: "Sujet à aborder", icon: <MessageCircle />, onSelect: () => setTopic(true) }] : []),
             { label: "Note", icon: <NotebookPen />, onSelect: () => openForm("notes") },
+            ...(people.length ? [{ label: "Absence", icon: <CalendarDays />, onSelect: () => openForm("leaves") }] : []),
             { label: "Engagement", icon: <Handshake />, onSelect: () => openForm("commitments") },
             { label: "Objectif", icon: <Target />, onSelect: () => openForm("objectives") },
           ]}

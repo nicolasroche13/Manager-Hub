@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "node --test \"tests/*.test.ts\"",
     "build": "tsc --noEmit && vite build",
     "build:single": "tsc --noEmit && vite build --mode single --outDir dist-single"
   },

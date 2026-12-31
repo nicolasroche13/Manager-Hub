@@ -15,7 +15,7 @@ export function seed(): Data {
     ["p7", "Awa Diallo", "Ingénieure automatisation", "Scripts, rapports et industrialisation.", ["PowerShell", "Graph API"], 75, "Développer des outils internes.", [["Présenter la bibliothèque de scripts", false]]],
     ["p8", "Julien Prat", "Ingénieur support N3", "Escalades et incidents majeurs.", ["Windows 11", "SCCM"], 10, "Passer d’une activité Run à davantage de Build.", [["Participer à un lot du projet Autopilot", false]]],
   ].map(([id, name, role, responsibilities, scope, build, aspirations, plan]) => ({
-    id, name, role, responsibilities, scope, build, aspirations, touchpointDays: 30, topics: [],
+    id, name, role, responsibilities, scope, build, aspirations, touchpointDays: 30, topics: [], restDays: ["p1", "p2", "p4", "p8"].includes(id as string) ? 22 : 0, leaveDays: 25,
     plan: (plan as [string, boolean][]).map(([text, done], i) => ({ id: `${id}-${i}`, text, done })),
   })) as Data["people"];
 
@@ -27,7 +27,7 @@ export function seed(): Data {
 
   const task = (id: string, title: string, due: string, rest: Partial<Task> = {}): Task => ({
     id, title, due, notes: "", priority: "normal", category: "Équipe", status: "todo",
-    repeat: "none", subtasks: [], personId: "", objectiveId: "", doneOn: "", ...rest,
+    repeat: "none", subtasks: [], personId: "", objectiveId: "", doneOn: "", tags: [], ...rest,
   });
   const steps = (...items: [string, boolean][]) => items.map(([text, done], i) => ({ id: String(i), text, done }));
 
@@ -36,7 +36,7 @@ export function seed(): Data {
     task("t2", "Relire le dossier de migration Autopilot", d(0), { priority: "high", category: "Build", objectiveId: "o1", personId: "p1", subtasks: steps(["Vérifier le périmètre pilote", true], ["Contrôler le plan de retour arrière", false], ["Renvoyer mes remarques", false]) }),
     task("t3", "Demander un devis pour la formation identités", d(-2), { personId: "p2" }),
     task("t4", "Préparer le point hebdomadaire de l’équipe", d(1), { repeat: "weekly", subtasks: steps(["Relever les blocages", false], ["Choisir les deux sujets clés", false]) }),
-    task("t5", "Mettre à jour la liste des comptes à privilèges", d(3), { priority: "high", category: "Sécurité", objectiveId: "o3" }),
+    task("t5", "Mettre à jour la liste des comptes à privilèges", d(3), { priority: "high", category: "Sécurité", objectiveId: "o3", tags: ["urgent"] }),
     task("t6", "Trouver un suppléant pour la messagerie", d(6), { personId: "p3", objectiveId: "o2" }),
     task("t7", "Consolider le budget formation", d(12), { category: "Administratif" }),
     task("t8", "Obtenir l’accord sur la fenêtre de maintenance", d(2), { status: "waiting", category: "Run", notes: "En attente du retour de la production." }),
@@ -118,5 +118,12 @@ export function seed(): Data {
     note("n7", -48, "Échange", "Se dit bien dans son rôle. Accepte de former un suppléant.", { personId: "p3" }),
   ];
 
-  return { people, tasks, commitments, objectives, skills, ratings, trainings, areas, notes, settings: { theme: "system", budget: false, budgetTotal: 12000, lastReview: "" } };
+  const leave = (id: string, personId: string, kind: "rest" | "leave" | "other", from: number, to = from, half = false) => ({ id, personId, kind, startOn: d(from), endOn: d(to), half });
+  const leaves = [
+    leave("l1", "p1", "rest", -9, -8), leave("l2", "p2", "rest", 4), leave("l3", "p4", "rest", -2, -2, true),
+    leave("l4", "p5", "leave", 5, 11), leave("l5", "p8", "rest", 11, 12), leave("l6", "p6", "other", 1),
+    leave("l7", "p3", "leave", -4, 2),
+  ];
+
+  return { people, tasks, commitments, objectives, skills, ratings, trainings, areas, notes, leaves, settings: { theme: "system", budget: false, budgetTotal: 12000, lastReview: "", restSince: `${today().slice(0, 8)}01` } };
 }

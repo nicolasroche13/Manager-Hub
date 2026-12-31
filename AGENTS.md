@@ -8,11 +8,16 @@
 | `backend/app/schemas.py` | Formats de l'API, miroir de `types.ts` |
 | `backend/app/data.py` | `GET /api/data` lit tout, `PATCH /api/data` enregistre un lot |
 | `backend/app/auth.py` | Mot de passe et sessions |
+| `backend/app/api_v1.py` | API des agents, mode d'emploi dans `docs/API.md` |
+| `backend/app/tokens.py` | Clés des agents et leurs droits |
 | `frontend/src/lib/types.ts` | Modèle de données de l'interface |
 | `frontend/src/lib/store.ts` | Seul point d'accès aux données pour les pages |
 | `frontend/src/lib/sync.ts` | Envoi des différences, conflits, coupures, connexion |
 | `frontend/src/components/forms.tsx` | Formulaire unique, `describe()` liste les champs |
 | `frontend/src/components/exchange.tsx` | Sujets à aborder, préparation et trace d'un échange |
+| `frontend/src/lib/quick-task.ts` | Lecture d'une tâche écrite en une phrase |
+| `frontend/src/lib/leave.ts` | Jours ouvrés, fériés et repos obligatoires |
+| `frontend/tests/` | Tests de ces calculs, lancés par `make test` |
 | `frontend/src/pages/` | Une page par module |
 
 ## Comment les données circulent
@@ -26,7 +31,8 @@ tout ou rien. Si la révision est dépassée, il répond 409 et l'interface rech
 1. `types.ts`, `seed.ts` et `describe()` dans `forms.tsx`
 2. `schemas.py` et `models.py`
 3. `make migration m="ajout de ..."`, puis relire la migration. Une colonne obligatoire a besoin d'un `server_default`.
-4. Un test dans `backend/tests/test_data.py`
+4. `DEFAULTS` dans `api_v1.py` si un agent peut omettre ce champ
+5. Un test dans `backend/tests/test_data.py`
 
 ## Règles
 

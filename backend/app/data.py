@@ -27,6 +27,21 @@ TABLES = {
     "trainings": models.Training,
     "areas": models.Area,
     "notes": models.Note,
+    "leaves": models.Leave,
+}
+
+
+SCHEMAS: dict[str, type[schemas.Schema]] = {
+    "people": schemas.Person,
+    "objectives": schemas.Objective,
+    "tasks": schemas.Task,
+    "commitments": schemas.Commitment,
+    "skills": schemas.Skill,
+    "ratings": schemas.Rating,
+    "trainings": schemas.Training,
+    "areas": schemas.Area,
+    "notes": schemas.Note,
+    "leaves": schemas.Leave,
 }
 
 
@@ -35,6 +50,21 @@ def to_columns(item: schemas.Schema, model) -> dict:
     values, encoded = item.model_dump(), item.model_dump(mode="json")
     is_json = {c.key for c in model.__table__.columns if isinstance(c.type, JSON)}
     return {key: encoded[key] if key in is_json else value for key, value in values.items()}
+
+
+def save_items(db: Session, name: str, items: list) -> None:
+    """Crée ou met à jour des éléments d'un même type, sans valider la transaction."""
+    model = TABLES[name]
+    position = db.scalar(select(func.max(model.position))) or 0
+    for item in items:
+        row = db.get(model, item.id)
+        if row is None:
+            position += 1
+            row = model(id=item.id, position=position)
+            db.add(row)
+        for key, value in to_columns(item, model).items():
+            setattr(row, key, value)
+    db.flush()
 
 
 def check_lists(db: Session) -> None:
@@ -58,6 +88,12 @@ def read(db: Session = Depends(get_db)) -> schemas.Snapshot:
     return schemas.Snapshot(revision=workspace.revision, data=data)
 
 
+@router.get("/revision")
+def read_revision(db: Session = Depends(get_db)) -> schemas.Revision:
+    """Permet à l'écran de savoir, à moindre coût, si quelque chose a changé."""
+    return schemas.Revision(revision=db.get_one(models.Workspace, 1).revision)
+
+
 @router.patch("")
 def write(changes: schemas.Changes, db: Session = Depends(get_db)) -> schemas.Revision:
     if unknown := changes.remove.keys() - TABLES.keys():
@@ -74,17 +110,8 @@ def write(changes: schemas.Changes, db: Session = Depends(get_db)) -> schemas.Re
         raise HTTPException(409, "Les données ont changé sur un autre appareil")
 
     try:
-        for name, model in TABLES.items():
-            position = db.scalar(select(func.max(model.position))) or 0
-            for item in getattr(changes.upsert, name):
-                row = db.get(model, item.id)
-                if row is None:
-                    position += 1
-                    row = model(id=item.id, position=position)
-                    db.add(row)
-                for key, value in to_columns(item, model).items():
-                    setattr(row, key, value)
-            db.flush()
+        for name in TABLES:
+            save_items(db, name, getattr(changes.upsert, name))
         for name, model in reversed(TABLES.items()):
             if ids := changes.remove.get(name):
                 db.execute(delete(model).where(model.id.in_(ids)))

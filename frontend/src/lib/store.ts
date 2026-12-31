@@ -6,27 +6,31 @@ import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { addDays, addMonth, daysUntil, today } from "./dates";
 import { seed } from "./seed";
-import { COLLECTIONS, type Collection, type Data, type Person, type Task } from "./types";
+import { COLLECTIONS, TASK_CATEGORIES, type Collection, type Data, type Person, type Task } from "./types";
 import { newId } from "./utils";
 
 /** Démo : un seul fichier HTML, données fictives, stockage du navigateur. */
 export const DEMO = import.meta.env.MODE === "single";
+/** Début du suivi des repos, modifiable dans Congés. */
+const REST_SINCE = "2027-01-01";
 const KEY = "manager-hub:v1";
 
 const isData = (value: unknown): value is Data =>
   !!value && typeof value === "object" && "settings" in value &&
-  COLLECTIONS.every((name) => Array.isArray((value as Record<string, unknown>)[name]));
+  COLLECTIONS.every((name) => name === "leaves" || Array.isArray((value as Record<string, unknown>)[name]));
 
 /** Complète les données enregistrées ou exportées avant l'ajout de ces champs. */
 const upgrade = (old: Data): Data => ({
   ...old,
-  people: old.people.map((p) => ({ ...p, topics: p.topics ?? [], touchpointDays: p.touchpointDays ?? 30 })),
-  settings: { ...old.settings, lastReview: old.settings.lastReview ?? "" },
+  people: old.people.map((p) => ({ ...p, topics: p.topics ?? [], touchpointDays: p.touchpointDays ?? 30, restDays: p.restDays ?? 0, leaveDays: p.leaveDays ?? 25 })),
+  tasks: old.tasks.map((t) => ({ ...t, tags: t.tags ?? [] })),
+  leaves: old.leaves ?? [],
+  settings: { ...old.settings, lastReview: old.settings.lastReview ?? "", restSince: old.settings.restSince ?? REST_SINCE },
 });
 
 const empty = (): Data => ({
-  people: [], tasks: [], commitments: [], objectives: [], skills: [], ratings: [], trainings: [], areas: [], notes: [],
-  settings: { theme: "system", budget: false, budgetTotal: 0, lastReview: "" },
+  people: [], tasks: [], commitments: [], objectives: [], skills: [], ratings: [], trainings: [], areas: [], notes: [], leaves: [],
+  settings: { theme: "system", budget: false, budgetTotal: 0, lastReview: "", restSince: REST_SINCE },
 });
 
 function loadDemo(): Data {
@@ -108,6 +112,7 @@ export function remove(collection: Collection, id: string) {
       draft.commitments = draft.commitments.filter((c) => c.personId !== id);
       draft.trainings = draft.trainings.filter((t) => t.personId !== id);
       draft.ratings = draft.ratings.filter((r) => r.personId !== id);
+      draft.leaves = draft.leaves.filter((l) => l.personId !== id);
       draft.objectives = draft.objectives.filter((o) => !(o.personIds.length === 1 && o.personIds[0] === id));
       draft.objectives.forEach((o) => (o.personIds = o.personIds.filter((p) => p !== id)));
       draft.areas.forEach((a) => {
@@ -195,6 +200,13 @@ export const coverage = (source: Data, skillId: string) =>
 /** Vrai si une absence suffit à bloquer le périmètre. */
 export const isFragile = (area: Data["areas"][number]) =>
   new Set([area.leadId, area.backupId, ...area.otherIds].filter(Boolean)).size < 2;
+
+const sorted = (names: string[]) => [...new Set(names.filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+
+/** Catégories proposées et déjà utilisées. */
+export const taskCategories = (source: Data) => sorted([...TASK_CATEGORIES, ...source.tasks.map((t) => t.category)]);
+export const taskTags = (source: Data) => sorted(source.tasks.flatMap((t) => t.tags));
+export const skillGroups = (source: Data) => sorted(source.skills.map((s) => s.group));
 
 /** Date du dernier échange noté, vide s'il n'y en a pas. */
 export const lastExchange = (source: Data, personId: string) =>
