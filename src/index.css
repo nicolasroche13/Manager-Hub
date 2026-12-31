@@ -1,0 +1,105 @@
+@import "tailwindcss";
+@import "@fontsource-variable/instrument-sans";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #11152b;
+  --card: #ffffff;
+  --muted: #f1f3fb;
+  --muted-foreground: #5a6080;
+  --border: #dde1f0;
+  --input: #8b91ad;
+  --primary: #1b3fd6;
+  --primary-foreground: #ffffff;
+  --accent: #e6ebff;
+  --accent-foreground: #1b3fd6;
+  --destructive: #c62a2f;
+  --late: #c62a2f;
+  --late-soft: #fdebea;
+  --wait: #8a5a00;
+  --wait-soft: #fff1cf;
+  --good: #13713f;
+  --good-soft: #ddf5e6;
+  --sidebar: #1b3fd6;
+  --sidebar-active: #ffffff;
+  --sidebar-active-ink: #1b3fd6;
+  --level-1: #dfe6ff;
+  --level-2: #b7c6ff;
+  --level-3: #7f98fb;
+  --level-4: #3b5cea;
+  --level-5: #142fa3;
+  --level-ink-low: #11152b;
+  --level-ink-high: #ffffff;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0c0f1d;
+  --foreground: #eceefa;
+  --card: #141830;
+  --muted: #1b2040;
+  --muted-foreground: #a4abcd;
+  --border: #2a3058;
+  --input: #6e76a3;
+  --primary: #8ea4ff;
+  --primary-foreground: #0c0f1d;
+  --accent: #232b5c;
+  --accent-foreground: #c3ceff;
+  --destructive: #ff8f8a;
+  --late: #ff9a95;
+  --late-soft: #43191d;
+  --wait: #ffcd6b;
+  --wait-soft: #3b2c0b;
+  --good: #7fdca3;
+  --good-soft: #11351f;
+  --sidebar: #131a45;
+  --sidebar-active: #8ea4ff;
+  --sidebar-active-ink: #0c0f1d;
+  --level-1: #1e2752;
+  --level-2: #2c3c86;
+  --level-3: #4560d0;
+  --level-4: #8ea4ff;
+  --level-5: #d5ddff;
+  --level-ink-low: #ffffff;
+  --level-ink-high: #0c0f1d;
+}
+
+@theme inline {
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-late: var(--late);
+  --color-late-soft: var(--late-soft);
+  --color-wait: var(--wait);
+  --color-wait-soft: var(--wait-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-sidebar: var(--sidebar);
+}
+
+@layer base {
+  * { @apply border-border; min-width: 0; }
+  body { @apply bg-background text-foreground font-sans text-[15px] leading-normal antialiased; }
+  button, [role="button"], select, label:has(input[type="checkbox"]) { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  h1, h2, h3 { text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  ::-webkit-calendar-picker-indicator { cursor: pointer; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
