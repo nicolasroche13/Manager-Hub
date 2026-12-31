@@ -191,7 +191,7 @@ function RestSetup({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
-        <label className="mt-4 block text-sm font-medium">Suivre les repos depuis<Input type="month" required className="mt-1 max-w-52" value={since} onChange={(e) => setSince(e.target.value)} /></label>
+        <label className="mt-4 block text-sm font-medium">Suivre les repos depuis<Input type="month" required className="mt-1 block max-w-52" value={since} onChange={(e) => setSince(e.target.value)} /></label>
         <div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Annuler</Button><Button type="submit">Enregistrer</Button></div>
       </form>
     </Dialog>
