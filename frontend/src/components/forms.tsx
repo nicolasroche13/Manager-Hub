@@ -82,7 +82,7 @@ function describe(kind: FormKind, data: Data): { one: string; isNew: string; bla
     case "people":
       return {
         one: "la fiche", isNew: "Nouveau collaborateur",
-        blank: { name: "", role: "", responsibilities: "", scope: [], build: 50, aspirations: "", plan: [], photo: "", topics: [], touchpointDays: 30, restDays: 0 },
+        blank: { name: "", role: "", responsibilities: "", scope: [], build: 50, aspirations: "", plan: [], photo: "", topics: [], touchpointDays: 30, restDays: 0, leaveDays: 25 },
         fields: [
           { key: "name", label: "Nom", required: true, half: true },
           { key: "role", label: "Fonction", half: true },
@@ -90,7 +90,8 @@ function describe(kind: FormKind, data: Data): { one: string; isNew: string; bla
           { key: "scope", label: "Périmètre technique", type: "tags", hint: "Séparez les éléments par des virgules." },
           { key: "build", label: "Part de Build (en %)", type: "number", max: 100, hint: "Le reste correspond au Run." },
           { key: "touchpointDays", label: "Me prévenir après (jours sans échange)", type: "number", max: 365, hint: "0 pour ne pas être prévenu." },
-          { key: "restDays", label: "Repos à poser par an (jours)", type: "number", max: 366, hint: "0 si la personne n’est pas concernée." },
+          { key: "leaveDays", label: "Congés payés par an", type: "number", max: 366, half: true },
+          { key: "restDays", label: "Repos à poser par an", type: "number", max: 366, half: true, hint: "0 si non concerné." },
           { key: "aspirations", label: "Aspirations professionnelles", type: "textarea" },
           { key: "plan", label: "Plan de développement", type: "steps" },
           { key: "photo", label: "Photo (facultative)", type: "photo" },

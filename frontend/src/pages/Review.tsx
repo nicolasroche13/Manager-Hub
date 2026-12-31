@@ -72,7 +72,7 @@ export function Review() {
           </Section>
         )}
         {rest.length > 0 && (
-          <Section title="Repos à poser ce mois-ci" action={<a href="#conges" className="text-sm font-medium text-primary underline-offset-4 hover:underline">Voir les congés</a>}>
+          <Section title="Repos à poser d’ici la fin du mois" action={<a href="#conges" className="text-sm font-medium text-primary underline-offset-4 hover:underline">Voir les congés</a>}>
             <p>{rest.map(({ person, missing }) => `${shortName(person, data.people)} (${formatDays(missing)})`).join(", ")}</p>
           </Section>
         )}

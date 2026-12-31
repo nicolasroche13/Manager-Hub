@@ -11,6 +11,8 @@ import { newId } from "./utils";
 
 /** Démo : un seul fichier HTML, données fictives, stockage du navigateur. */
 export const DEMO = import.meta.env.MODE === "single";
+/** Début du suivi des repos, modifiable dans Congés. */
+const REST_SINCE = "2027-01-01";
 const KEY = "manager-hub:v1";
 
 const isData = (value: unknown): value is Data =>
@@ -20,15 +22,15 @@ const isData = (value: unknown): value is Data =>
 /** Complète les données enregistrées ou exportées avant l'ajout de ces champs. */
 const upgrade = (old: Data): Data => ({
   ...old,
-  people: old.people.map((p) => ({ ...p, topics: p.topics ?? [], touchpointDays: p.touchpointDays ?? 30, restDays: p.restDays ?? 0 })),
+  people: old.people.map((p) => ({ ...p, topics: p.topics ?? [], touchpointDays: p.touchpointDays ?? 30, restDays: p.restDays ?? 0, leaveDays: p.leaveDays ?? 25 })),
   tasks: old.tasks.map((t) => ({ ...t, tags: t.tags ?? [] })),
   leaves: old.leaves ?? [],
-  settings: { ...old.settings, lastReview: old.settings.lastReview ?? "" },
+  settings: { ...old.settings, lastReview: old.settings.lastReview ?? "", restSince: old.settings.restSince ?? REST_SINCE },
 });
 
 const empty = (): Data => ({
   people: [], tasks: [], commitments: [], objectives: [], skills: [], ratings: [], trainings: [], areas: [], notes: [], leaves: [],
-  settings: { theme: "system", budget: false, budgetTotal: 0, lastReview: "" },
+  settings: { theme: "system", budget: false, budgetTotal: 0, lastReview: "", restSince: REST_SINCE },
 });
 
 function loadDemo(): Data {

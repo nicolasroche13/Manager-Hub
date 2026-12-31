@@ -15,7 +15,7 @@ export function seed(): Data {
     ["p7", "Awa Diallo", "Ingénieure automatisation", "Scripts, rapports et industrialisation.", ["PowerShell", "Graph API"], 75, "Développer des outils internes.", [["Présenter la bibliothèque de scripts", false]]],
     ["p8", "Julien Prat", "Ingénieur support N3", "Escalades et incidents majeurs.", ["Windows 11", "SCCM"], 10, "Passer d’une activité Run à davantage de Build.", [["Participer à un lot du projet Autopilot", false]]],
   ].map(([id, name, role, responsibilities, scope, build, aspirations, plan]) => ({
-    id, name, role, responsibilities, scope, build, aspirations, touchpointDays: 30, topics: [], restDays: ["p1", "p2", "p4", "p8"].includes(id as string) ? 22 : 0,
+    id, name, role, responsibilities, scope, build, aspirations, touchpointDays: 30, topics: [], restDays: ["p1", "p2", "p4", "p8"].includes(id as string) ? 22 : 0, leaveDays: 25,
     plan: (plan as [string, boolean][]).map(([text, done], i) => ({ id: `${id}-${i}`, text, done })),
   })) as Data["people"];
 
@@ -125,5 +125,5 @@ export function seed(): Data {
     leave("l7", "p3", "leave", -4, 2),
   ];
 
-  return { people, tasks, commitments, objectives, skills, ratings, trainings, areas, notes, leaves, settings: { theme: "system", budget: false, budgetTotal: 12000, lastReview: "" } };
+  return { people, tasks, commitments, objectives, skills, ratings, trainings, areas, notes, leaves, settings: { theme: "system", budget: false, budgetTotal: 12000, lastReview: "", restSince: `${today().slice(0, 8)}01` } };
 }

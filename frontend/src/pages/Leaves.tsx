@@ -1,12 +1,12 @@
 import { ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
 import { useState } from "react";
-import { Avatar, Empty, PageHeader, Section } from "@/components/bits";
+import { Avatar, Empty, PageHeader, Progress, Section } from "@/components/bits";
 import { openForm } from "@/components/forms";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/fields";
 import { addDays, addMonth, shortDate, today } from "@/lib/dates";
-import { formatDays, holidayName, isWorked, leaveOn, REST_PER_MONTH, restByMonth, restMissing, restToPlan } from "@/lib/leave";
+import { daysByMonth, firstMonth, formatDays, holidayName, isWorked, leaveOn, REST_PER_MONTH, restDue, restToPlan, sum } from "@/lib/leave";
 import { change, useData } from "@/lib/store";
 import { LEAVE, type Leave } from "@/lib/types";
 import { cn, shortName } from "@/lib/utils";
@@ -38,13 +38,14 @@ export function Leaves() {
   for (let d = first; d.slice(0, 7) === first.slice(0, 7); d = addDays(d, 1)) days.push(d);
   const concerned = data.people.filter((p) => p.restDays > 0);
   const toPlan = restToPlan(data, first);
+  const from = firstMonth(year, data.settings.restSince);
 
   if (!data.people.length) return <><PageHeader title="Congés" /><Empty>Ajoute d’abord tes collaborateurs.</Empty></>;
 
   return (
     <>
       <PageHeader title="Congés" lead="Un suivi pour toi. Les demandes officielles restent dans l’outil de l’entreprise.">
-        <Button variant="outline" onClick={() => setSetup(true)}><Users />Qui a des repos ?</Button>
+        <Button variant="outline" onClick={() => setSetup(true)}><Users />Jours par personne</Button>
         <Button onClick={() => openForm("leaves")}><Plus />Poser</Button>
       </PageHeader>
 
@@ -99,8 +100,8 @@ export function Leaves() {
           <>
             <p className="mb-3 max-w-[70ch] text-muted-foreground">
               {toPlan.length
-                ? <>Il manque en {monthName(first).toLowerCase()} : <strong className="text-foreground">{toPlan.map(({ person, missing }) => `${shortName(person, data.people)} (${formatDays(missing)})`).join(", ")}</strong>.</>
-                : `Tout est posé pour ${monthName(first).toLowerCase()}.`}
+                ? <>À poser d’ici fin {monthName(first).toLowerCase()}, reports compris : <strong className="text-foreground">{toPlan.map(({ person, missing }) => `${shortName(person, data.people)} (${formatDays(missing)})`).join(", ")}</strong>.</>
+                : month - 1 < from ? "Le suivi n’a pas encore commencé ce mois-là." : `Tout est posé jusqu’à fin ${monthName(first).toLowerCase()}.`}
             </p>
             <div className="relative overflow-x-auto rounded-xl border bg-card">
               <table className="w-full min-w-[860px] border-separate border-spacing-0 text-sm">
@@ -112,16 +113,17 @@ export function Leaves() {
                 </tr></thead>
                 <tbody>
                   {concerned.map((p) => {
-                    const months = restByMonth(data, p.id, year);
-                    const total = months.reduce((a, b) => a + b, 0);
+                    const months = daysByMonth(data, p.id, year, "rest");
+                    const total = sum(months);
                     return (
                       <tr key={p.id}>
                         <th scope="row" className="sticky left-0 z-10 bg-card px-3 text-left font-medium whitespace-nowrap">{shortName(p, data.people)}</th>
                         {months.map((n, i) => {
-                          const missing = restMissing(months, i, p.restDays);
+                          const due = restDue(months, i, p.restDays, from);
                           const when = `${year}-${String(i + 1).padStart(2, "0")}`;
-                          const tone = !missing ? (n ? "bg-good-soft text-good" : "text-muted-foreground") : when < now.slice(0, 7) ? "bg-late-soft text-late" : when === now.slice(0, 7) ? "bg-wait-soft text-wait" : "text-muted-foreground";
-                          return <td key={i} className="p-0.5 text-center"><span className={cn("grid h-9 place-items-center rounded-md font-medium tabular-nums", tone)}>{n.toLocaleString("fr-FR")}<span className="sr-only"> sur {REST_PER_MONTH}{missing ? `, manque ${formatDays(missing)}` : ""}</span></span></td>;
+                          const current = now.slice(0, 7);
+                          const tone = !due ? (n ? "bg-good-soft text-good" : "text-muted-foreground") : when < current ? "bg-wait-soft text-wait" : when === current ? "bg-late-soft text-late" : "text-muted-foreground";
+                          return <td key={i} className="p-0.5 text-center"><span title={due ? `${formatDays(due)} à poser fin ${MONTHS[i]}` : undefined} className={cn("grid h-9 place-items-center rounded-md font-medium tabular-nums", tone)}>{i < from && !n ? "–" : n.toLocaleString("fr-FR")}{due > 0 && when <= current && <span className="sr-only">, {formatDays(due)} à poser, reports compris</span>}</span></td>;
                         })}
                         <td className="px-3 text-right font-semibold tabular-nums">{total.toLocaleString("fr-FR")} / {p.restDays}</td>
                         <td className="px-3 text-right tabular-nums">{Math.max(0, p.restDays - total).toLocaleString("fr-FR")}</td>
@@ -131,9 +133,27 @@ export function Leaves() {
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-sm text-muted-foreground">{REST_PER_MONTH} jours attendus par mois, jusqu’au total de l’année. Rouge : mois passé incomplet. Jaune : mois en cours.</p>
+            <p className="mt-3 text-sm text-muted-foreground">{REST_PER_MONTH} jours par mois, jusqu’au total de l’année. Rouge : à poser ce mois-ci. Jaune : non posé, reporté sur la suite. Vert : à jour.</p>
           </>
-        ) : <Empty>Personne n’a encore de repos à poser. Indique qui est concerné avec « Qui a des repos ? ».</Empty>}
+        ) : <Empty>Personne n’a encore de repos à poser. Indique qui est concerné avec « Jours par personne ».</Empty>}
+      </Section>
+
+      <Section title={`Congés payés en ${year}`} className="mt-10">
+        <ul className="grid gap-x-10 gap-y-4 md:grid-cols-2">
+          {data.people.map((p) => {
+            const taken = sum(daysByMonth(data, p.id, year, "leave"));
+            const left = p.leaveDays - taken;
+            return (
+              <li key={p.id}>
+                <div className="mb-1.5 flex items-baseline justify-between gap-4">
+                  <span>{p.name}</span>
+                  <span className="text-sm whitespace-nowrap text-muted-foreground"><strong className="text-foreground tabular-nums">{taken.toLocaleString("fr-FR")} / {p.leaveDays}</strong>{left >= 0 ? `, reste ${left.toLocaleString("fr-FR")}` : `, ${formatDays(-left)} en trop`}</span>
+                </div>
+                <Progress value={p.leaveDays ? Math.min(100, Math.round((taken / p.leaveDays) * 100)) : 0} label={`Congés posés par ${p.name}`} />
+              </li>
+            );
+          })}
+        </ul>
       </Section>
       {setup && <RestSetup onClose={() => setSetup(false)} />}
     </>
@@ -141,20 +161,38 @@ export function Leaves() {
 }
 
 function RestSetup({ onClose }: { onClose: () => void }) {
-  const { people } = useData();
-  const [days, setDays] = useState<Record<string, number>>(Object.fromEntries(people.map((p) => [p.id, p.restDays])));
+  const { people, settings } = useData();
+  const [days, setDays] = useState(Object.fromEntries(people.map((p) => [p.id, { leave: p.leaveDays, rest: p.restDays }])));
+  const [since, setSince] = useState(settings.restSince.slice(0, 7));
+  const set = (id: string, key: "leave" | "rest", value: string) =>
+    setDays((old) => ({ ...old, [id]: { ...old[id], [key]: Math.min(366, Math.max(0, Math.round(Number(value)) || 0)) } }));
+
+  function submit() {
+    change((d) => {
+      for (const p of d.people) if (days[p.id]) { p.leaveDays = days[p.id].leave; p.restDays = days[p.id].rest; }
+      if (/^\d{4}-\d{2}$/.test(since)) d.settings.restSince = `${since}-01`;
+    }, "Jours mis à jour");
+    onClose();
+  }
+
   return (
-    <Dialog open onClose={onClose} title="Qui a des repos à poser ?" description="Coche les personnes concernées et ajuste leur nombre de jours par an.">
-      <form onSubmit={(e) => { e.preventDefault(); change((d) => d.people.forEach((p) => { p.restDays = days[p.id] ?? p.restDays; }), "Repos mis à jour"); onClose(); }}>
+    <Dialog open onClose={onClose} title="Jours par personne" description="Nombre de jours par an. Coche « Repos » pour les personnes concernées.">
+      <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <div aria-hidden className="grid grid-cols-[minmax(0,1fr)_76px_124px] gap-3 pb-1 text-sm text-muted-foreground"><span /><span>Congés</span><span>Repos</span></div>
         <ul className="divide-y">
           {people.map((p) => (
-            <li key={p.id} className="flex min-h-14 items-center gap-3">
-              <label className="flex min-h-11 flex-1 items-center gap-3"><input type="checkbox" className="size-5 accent-primary" checked={days[p.id] > 0} onChange={(e) => setDays({ ...days, [p.id]: e.target.checked ? 22 : 0 })} /><Avatar person={p} size={32} />{p.name}</label>
-              {days[p.id] > 0 && <Input type="number" min={1} max={366} aria-label={`Jours par an pour ${p.name}`} className="w-20" value={days[p.id]} onChange={(e) => setDays({ ...days, [p.id]: Math.min(366, Math.max(1, Math.round(Number(e.target.value)) || 1)) })} />}
+            <li key={p.id} className="grid min-h-14 grid-cols-[minmax(0,1fr)_76px_124px] items-center gap-3">
+              <span className="flex items-center gap-3"><Avatar person={p} size={32} /><span className="truncate">{p.name}</span></span>
+              <Input type="number" min={0} max={366} aria-label={`Congés par an pour ${p.name}`} value={days[p.id]?.leave ?? 25} onChange={(e) => set(p.id, "leave", e.target.value)} />
+              <span className="flex items-center gap-2">
+                <label className="grid size-11 shrink-0 place-items-center"><input type="checkbox" aria-label={`${p.name} a des repos`} className="size-5 accent-primary" checked={(days[p.id]?.rest ?? 0) > 0} onChange={(e) => set(p.id, "rest", e.target.checked ? "22" : "0")} /></label>
+                {(days[p.id]?.rest ?? 0) > 0 && <Input type="number" min={1} max={366} aria-label={`Repos par an pour ${p.name}`} value={days[p.id].rest} onChange={(e) => set(p.id, "rest", e.target.value)} />}
+              </span>
             </li>
           ))}
         </ul>
-        <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Annuler</Button><Button type="submit">Enregistrer</Button></div>
+        <label className="mt-4 block text-sm font-medium">Suivre les repos depuis<Input type="month" required className="mt-1 max-w-52" value={since} onChange={(e) => setSince(e.target.value)} /></label>
+        <div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Annuler</Button><Button type="submit">Enregistrer</Button></div>
       </form>
     </Dialog>
   );

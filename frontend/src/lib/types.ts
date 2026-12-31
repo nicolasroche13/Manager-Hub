@@ -18,6 +18,8 @@ export type Person = {
   touchpointDays: number;
   /** Repos à poser par an, 0 si la personne n'est pas concernée. */
   restDays: number;
+  /** Congés payés par an. */
+  leaveDays: number;
 };
 
 export type Priority = "high" | "normal" | "low";
@@ -115,7 +117,7 @@ export type Data = {
   areas: Area[];
   notes: Note[];
   leaves: Leave[];
-  settings: { theme: "light" | "dark" | "system"; budget: boolean; budgetTotal: number; lastReview: string };
+  settings: { theme: "light" | "dark" | "system"; budget: boolean; budgetTotal: number; lastReview: string; restSince: string };
 };
 
 export type Collection = Exclude<keyof Data, "settings">;

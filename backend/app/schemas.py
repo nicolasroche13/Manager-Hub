@@ -68,6 +68,7 @@ class Person(Schema):
     topics: list[Step] = Field(default=[], max_length=100)
     touchpoint_days: int = Field(default=30, ge=0, le=365)
     rest_days: int = Field(default=0, ge=0, le=366)
+    leave_days: int = Field(default=25, ge=0, le=366)
 
 
 class Task(Schema):
@@ -174,6 +175,7 @@ class Preferences(Schema):
     budget: bool
     budget_total: int = Field(ge=0, le=100_000_000)
     last_review: OptionalDate = None
+    rest_since: date = date(2027, 1, 1)
 
 
 class Collections(Schema):

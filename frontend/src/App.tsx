@@ -44,7 +44,7 @@ const NAV = [
 
 function SaveStatus() {
   const { saving, problem } = useSync();
-  return <p role="status" className="px-3 pt-3 pb-1 text-[13px] text-white/75">{problem ? "Non enregistré, nouvel essai en cours" : saving ? "Enregistrement…" : "Enregistré"}</p>;
+  return <p role="status" className="px-3 pb-1 text-[13px] text-white/75">{problem ? "Non enregistré, nouvel essai en cours" : saving ? "Enregistrement…" : "Enregistré"}</p>;
 }
 
 /** Applique le thème choisi et suit celui du système en mode automatique. */
@@ -108,6 +108,7 @@ export function App() {
           ))}
         </nav>
         <a href="#reglages" aria-current={active === "reglages" ? "page" : undefined} className={link("reglages")}><Settings className="size-[18px]" />Réglages</a>
+        <p className="px-3 pt-3 text-[13px] text-white/75">Version {__VERSION__}{import.meta.env.DEV && " (dev)"}</p>
         {DEMO ? <p className="px-3 pt-3 pb-1 text-[13px] text-white/75">Démo, données fictives</p> : <SaveStatus />}
       </aside>
 

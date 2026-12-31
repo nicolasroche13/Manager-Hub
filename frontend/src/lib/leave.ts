@@ -48,32 +48,45 @@ export const lengthOf = (leave: Pick<Leave, "startOn" | "endOn" | "half">) => {
   return days.length * value;
 };
 
-/** Repos posés pour chacun des douze mois. */
-export function restByMonth(data: Pick<Data, "leaves">, personId: string, year: number) {
+/** Jours posés pour chacun des douze mois, repos ou congés. */
+export function daysByMonth(data: Pick<Data, "leaves">, personId: string, year: number, kind: Leave["kind"]) {
   const months = Array<number>(12).fill(0);
   for (const leave of data.leaves) {
-    if (leave.personId !== personId || leave.kind !== "rest") continue;
+    if (leave.personId !== personId || leave.kind !== kind) continue;
     const { days, value } = countedDays(leave);
     for (const d of days) if (Number(d.slice(0, 4)) === year) months[Number(d.slice(5, 7)) - 1] += value;
   }
   return months;
 }
 
-/** Ce qu'il manque pour un mois. Rien ne manque une fois le total annuel posé. */
-export function restMissing(months: number[], month: number, yearly: number) {
-  const total = months.reduce((a, b) => a + b, 0);
-  return Math.max(0, Math.min(REST_PER_MONTH - months[month], yearly - total));
+export const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
+
+/** Premier mois suivi dans une année (0 = janvier), 12 si le suivi n'a pas commencé. */
+export function firstMonth(year: number, since: string) {
+  const [y, m] = since.split("-").map(Number);
+  return year > y ? 0 : year < y ? 12 : m - 1;
+}
+
+/**
+ * Repos encore à poser à la fin d'un mois, reports compris : deux jours par mois depuis le début
+ * du suivi, sans dépasser le total annuel, moins ce qui est déjà posé.
+ */
+export function restDue(months: number[], month: number, yearly: number, from = 0) {
+  if (month < from) return 0;
+  const expected = Math.min(REST_PER_MONTH * (month - from + 1), yearly);
+  return Math.max(0, expected - sum(months.slice(from, month + 1)));
 }
 
 export const leaveOn = (data: Pick<Data, "leaves">, personId: string, date: string) =>
   data.leaves.find((l) => l.personId === personId && l.startOn <= date && l.endOn >= date);
 
-/** Personnes qui doivent encore poser du repos pour le mois de cette date. */
+/** Personnes qui ont encore du repos à poser à la fin du mois de cette date. */
 export function restToPlan(data: Data, date: string): { person: Person; missing: number }[] {
   const [year, month] = date.split("-").map(Number);
+  const from = firstMonth(year, data.settings.restSince);
   return data.people
     .filter((p) => p.restDays > 0)
-    .map((person) => ({ person, missing: restMissing(restByMonth(data, person.id, year), month - 1, person.restDays) }))
+    .map((person) => ({ person, missing: restDue(daysByMonth(data, person.id, year, "rest"), month - 1, person.restDays, from) }))
     .filter((x) => x.missing > 0);
 }
 

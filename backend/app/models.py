@@ -35,6 +35,8 @@ class Person(Item, Base):
     touchpoint_days: Mapped[int] = mapped_column(server_default="30")
     # Repos à poser par an, 0 si la personne n'est pas concernée.
     rest_days: Mapped[int] = mapped_column(server_default="0")
+    # Congés payés par an.
+    leave_days: Mapped[int] = mapped_column(server_default="25")
 
 
 class Objective(Item, Base):
@@ -141,6 +143,8 @@ class Workspace(Base):
     budget: Mapped[bool]
     budget_total: Mapped[int]
     last_review: Mapped[date | None]
+    # Premier mois du suivi des repos : rien n'est réclamé avant.
+    rest_since: Mapped[date] = mapped_column(server_default="2027-01-01")
 
 
 class LoginSession(Base):

@@ -4,7 +4,8 @@ PERSON = {
     "id": "p1", "name": "Alice Exemple", "role": "", "responsibilities": "", "scope": ["Intune"],
     "build": 40, "aspirations": "", "photo": "",
     "plan": [{"id": "1", "text": "Étape", "done": False}],
-    "topics": [{"id": "1", "text": "Sujet", "done": True}], "touchpointDays": 14, "restDays": 22,
+    "topics": [{"id": "1", "text": "Sujet", "done": True}],
+    "touchpointDays": 14, "restDays": 22, "leaveDays": 27,
 }  # fmt: skip
 NOTE = {
     "id": "n1", "text": "Échange", "category": "Échange", "date": "2026-01-05",
@@ -88,16 +89,19 @@ def test_person_and_history_are_removed_together(client):
 
 def test_settings_are_saved(client):
     wanted = {"theme": "dark", "budget": True, "budgetTotal": 5000, "lastReview": "2026-01-09"}
+    wanted["restSince"] = "2027-03-01"
     patch(client, 0, settings=wanted)
     assert read(client)["data"]["settings"] == wanted
 
 
 def test_data_from_before_v0_4_is_accepted(client):
-    old = {k: v for k, v in PERSON.items() if k not in ("topics", "touchpointDays", "restDays")}
+    added = {"topics", "touchpointDays", "restDays", "leaveDays"}
+    old = {k: v for k, v in PERSON.items() if k not in added}
     patch(client, 0, upsert={"people": [old]})
     person = read(client)["data"]["people"][0]
     assert person["topics"] == []
     assert person["touchpointDays"] == 30
+    assert (person["restDays"], person["leaveDays"]) == (0, 25)
 
 
 @pytest.mark.parametrize(
