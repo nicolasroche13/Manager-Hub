@@ -12,6 +12,7 @@
 | `frontend/src/lib/store.ts` | Seul point d'accès aux données pour les pages |
 | `frontend/src/lib/sync.ts` | Envoi des différences, conflits, coupures, connexion |
 | `frontend/src/components/forms.tsx` | Formulaire unique, `describe()` liste les champs |
+| `frontend/src/components/exchange.tsx` | Sujets à aborder, préparation et trace d'un échange |
 | `frontend/src/pages/` | Une page par module |
 
 ## Comment les données circulent

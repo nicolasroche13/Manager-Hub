@@ -1,6 +1,7 @@
-import { BookOpen, CheckCircle2, Grid3x3, Handshake, LayoutDashboard, Menu as MenuIcon, Moon, Network, NotebookPen, Plus, Search as SearchIcon, Settings, Sun, Target, Users, X } from "lucide-react";
+import { BookOpen, CheckCircle2, Grid3x3, Handshake, LayoutDashboard, ListChecks, Menu as MenuIcon, Moon, Network, NotebookPen, Plus, MessageCircle, Search as SearchIcon, Settings, Sun, Target, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Toaster } from "sonner";
+import { TopicDialog } from "@/components/exchange";
 import { FormHost, openForm } from "@/components/forms";
 import { Search } from "@/components/Search";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import { Objectives } from "@/pages/Objectives";
 import { Organization } from "@/pages/Organization";
 import { People } from "@/pages/People";
 import { PersonPage } from "@/pages/PersonPage";
+import { Review } from "@/pages/Review";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { Skills } from "@/pages/Skills";
 import { Tasks } from "@/pages/Tasks";
@@ -27,6 +29,7 @@ const NAV = [
     { page: "taches", label: "Tâches", icon: CheckCircle2, view: Tasks },
     { page: "engagements", label: "Engagements", icon: Handshake, view: Commitments },
     { page: "notes", label: "Notes", icon: NotebookPen, view: Notes },
+    { page: "revue", label: "Revue de la semaine", icon: ListChecks, view: Review },
   ] },
   { title: "Mon équipe", items: [
     { page: "collaborateurs", label: "Collaborateurs", icon: Users, view: People },
@@ -61,10 +64,11 @@ export function useTheme(theme: "light" | "dark" | "system") {
 
 export function App() {
   const { page, id } = useRoute();
-  const { settings } = useData();
+  const { settings, people } = useData();
   const dark = useTheme(settings.theme);
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
+  const [topic, setTopic] = useState(false);
 
   useEffect(() => { setMenu(false); scrollTo(0, 0); }, [page, id]);
   useEffect(() => {
@@ -116,6 +120,7 @@ export function App() {
           trigger={<Button aria-label="Créer" className="px-3 sm:px-4"><Plus /><span className="hidden sm:inline">Créer</span></Button>}
           items={[
             { label: "Tâche", icon: <CheckCircle2 />, onSelect: () => openForm("tasks") },
+            ...(people.length ? [{ label: "Sujet à aborder", icon: <MessageCircle />, onSelect: () => setTopic(true) }] : []),
             { label: "Note", icon: <NotebookPen />, onSelect: () => openForm("notes") },
             { label: "Engagement", icon: <Handshake />, onSelect: () => openForm("commitments") },
             { label: "Objectif", icon: <Target />, onSelect: () => openForm("objectives") },
@@ -128,6 +133,7 @@ export function App() {
       </main>
 
       <Search open={search} onClose={() => setSearch(false)} />
+      {topic && <TopicDialog personId={page === "collaborateurs" ? id : ""} onClose={() => setTopic(false)} />}
       <FormHost />
       <Toaster theme={dark ? "dark" : "light"} position="bottom-center" toastOptions={{ className: "!font-sans" }} />
     </div>

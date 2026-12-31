@@ -4,9 +4,9 @@
  */
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { addDays, addMonth, today } from "./dates";
+import { addDays, addMonth, daysUntil, today } from "./dates";
 import { seed } from "./seed";
-import { COLLECTIONS, type Collection, type Data, type Task } from "./types";
+import { COLLECTIONS, type Collection, type Data, type Person, type Task } from "./types";
 import { newId } from "./utils";
 
 /** Démo : un seul fichier HTML, données fictives, stockage du navigateur. */
@@ -17,15 +17,22 @@ const isData = (value: unknown): value is Data =>
   !!value && typeof value === "object" && "settings" in value &&
   COLLECTIONS.every((name) => Array.isArray((value as Record<string, unknown>)[name]));
 
+/** Complète les données enregistrées ou exportées avant l'ajout de ces champs. */
+const upgrade = (old: Data): Data => ({
+  ...old,
+  people: old.people.map((p) => ({ ...p, topics: p.topics ?? [], touchpointDays: p.touchpointDays ?? 30 })),
+  settings: { ...old.settings, lastReview: old.settings.lastReview ?? "" },
+});
+
 const empty = (): Data => ({
   people: [], tasks: [], commitments: [], objectives: [], skills: [], ratings: [], trainings: [], areas: [], notes: [],
-  settings: { theme: "system", budget: false, budgetTotal: 0 },
+  settings: { theme: "system", budget: false, budgetTotal: 0, lastReview: "" },
 });
 
 function loadDemo(): Data {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    if (isData(saved)) return saved;
+    if (isData(saved)) return upgrade(saved);
   } catch {
     // Stockage indisponible ou illisible : on repart des données fictives.
   }
@@ -167,7 +174,7 @@ export function importJson(text: string) {
     toast.error("Ce fichier n’est pas un export Manager Hub.");
     return;
   }
-  const next = parsed;
+  const next = upgrade(parsed);
   change((draft) => Object.assign(draft, next), "Données importées");
 }
 
@@ -188,5 +195,15 @@ export const coverage = (source: Data, skillId: string) =>
 /** Vrai si une absence suffit à bloquer le périmètre. */
 export const isFragile = (area: Data["areas"][number]) =>
   new Set([area.leadId, area.backupId, ...area.otherIds].filter(Boolean)).size < 2;
+
+/** Date du dernier échange noté, vide s'il n'y en a pas. */
+export const lastExchange = (source: Data, personId: string) =>
+  source.notes.reduce((last, n) => (n.personId === personId && n.category === "Échange" && n.date > last ? n.date : last), "");
+
+/** Vrai si le délai choisi pour cette personne est dépassé. */
+export function isToSee(source: Data, person: Person) {
+  const last = lastExchange(source, person.id);
+  return person.touchpointDays > 0 && (!last || -daysUntil(last) >= person.touchpointDays);
+}
 
 export const byDue = <T extends { due: string }>(a: T, b: T) => (a.due || "9999").localeCompare(b.due || "9999");

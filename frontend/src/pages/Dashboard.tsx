@@ -1,11 +1,11 @@
-import { CheckCircle2, NotebookPen } from "lucide-react";
+import { CheckCircle2, ListChecks, NotebookPen } from "lucide-react";
 import { Avatar, Due, Empty, PageHeader, Panel, Progress, Section } from "@/components/bits";
 import { openForm } from "@/components/forms";
 import { CommitmentRow, TaskRow } from "@/components/rows";
 import { Button } from "@/components/ui/button";
-import { addDays, longDate, relativeDate, today } from "@/lib/dates";
-import { byDue, useData } from "@/lib/store";
-import { plural } from "@/lib/utils";
+import { addDays, daysUntil, longDate, relativeDate, today } from "@/lib/dates";
+import { byDue, isToSee, lastExchange, useData } from "@/lib/store";
+import { cn, plural } from "@/lib/utils";
 
 const More = ({ to, children }: { to: string; children: string }) => (
   <a href={`#${to}`} className="text-sm font-medium text-primary underline-offset-4 hover:underline">{children}</a>
@@ -21,6 +21,8 @@ export function Dashboard() {
   const open = data.commitments.filter((c) => !c.done);
   const chase = open.filter((c) => c.due && c.due <= addDays(now, 1)).sort(byDue);
   const date = longDate(now);
+  const { lastReview } = data.settings;
+  const reviewDue = !lastReview || daysUntil(lastReview) <= -6;
 
   const summary = [
     focus.length ? `${plural(focus.length, "tâche")} à faire` : "Aucune tâche urgente",
@@ -30,6 +32,7 @@ export function Dashboard() {
   return (
     <>
       <PageHeader title={date[0].toUpperCase() + date.slice(1)} lead={`${summary}.`}>
+        {reviewDue && <Button asChild variant="outline"><a href="#revue"><ListChecks />Revue de la semaine</a></Button>}
         <Button variant="outline" onClick={() => openForm("notes")}><NotebookPen />Noter</Button>
         <Button variant="outline" onClick={() => openForm("tasks")}><CheckCircle2 />Ajouter une tâche</Button>
       </PageHeader>
@@ -75,7 +78,8 @@ export function Dashboard() {
         {data.people.length ? (
           <ul className="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 xl:grid-cols-4">
             {data.people.map((p) => {
-              const last = data.notes.filter((n) => n.personId === p.id && n.category === "Échange").map((n) => n.date).sort().at(-1);
+              const last = lastExchange(data, p.id);
+              const toSee = isToSee(data, p);
               const pending = open.filter((c) => c.personId === p.id).length;
               return (
                 <li key={p.id} className="bg-card">
@@ -83,8 +87,9 @@ export function Dashboard() {
                     <Avatar person={p} size={40} />
                     <span>
                       <span className="block truncate font-medium">{p.name}</span>
-                      <span className="block text-sm text-muted-foreground">{last ? `Échange : ${relativeDate(last).toLowerCase()}` : "Aucun échange noté"}</span>
-                      {pending > 0 && <span className="block text-sm font-medium text-wait">{plural(pending, "engagement ouvert", "engagements ouverts")}</span>}
+                      <span className={cn("block text-sm", toSee ? "font-medium text-wait" : "text-muted-foreground")}>{last ? `Échange : ${relativeDate(last).toLowerCase()}` : "Aucun échange noté"}</span>
+                      {p.topics.length > 0 && <span className="block text-sm text-muted-foreground">{plural(p.topics.length, "sujet")} à aborder</span>}
+                      {pending > 0 && <span className="block text-sm text-muted-foreground">{plural(pending, "engagement ouvert", "engagements ouverts")}</span>}
                     </span>
                   </a>
                 </li>

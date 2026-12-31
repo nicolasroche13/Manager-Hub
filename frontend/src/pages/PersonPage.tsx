@@ -1,6 +1,7 @@
 import { ArrowLeft, Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Avatar, Badge, Empty, Panel, Section } from "@/components/bits";
+import { LastExchange, RecordExchange, SinceExchange, Topics } from "@/components/exchange";
 import { Confirm, openForm, toggleStep } from "@/components/forms";
 import { LevelDialog, LevelMark } from "@/components/levels";
 import { ObjectiveRow } from "@/components/objectives";
@@ -30,7 +31,7 @@ export function PersonPage({ id }: { id: string }) {
     return <Empty>Cette fiche n’existe pas ou a été supprimée. <a className="font-medium text-primary underline" href="#collaborateurs">Retour à l’équipe</a></Empty>;
 
   const mine = <T extends { personId: string }>(list: T[]) => list.filter((x) => x.personId === id);
-  const commitments = mine(data.commitments).sort((a, b) => Number(a.done) - Number(b.done) || byDue(a, b));
+  const commitments = mine(data.commitments).filter((c) => !c.done).sort(byDue);
   const tasks = mine(data.tasks).filter((t) => t.status !== "done").sort(byDue);
   const notes = mine(data.notes).sort((a, b) => b.date.localeCompare(a.date));
   const goals = data.objectives.filter((o) => o.personIds.includes(id));
@@ -55,25 +56,33 @@ export function PersonPage({ id }: { id: string }) {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => openForm("people", person)}><Pencil />Modifier</Button>
-          {!DEMO && <Button variant="outline" size="icon" className="md:size-10" aria-label="Exporter la fiche" title="Exporter tout ce qui concerne cette personne" onClick={() => downloadJson(`fiche-${person.name}`, { person, notes, commitments, tasks: mine(data.tasks), objectives: goals, trainings, ratings: mine(data.ratings), areas: data.areas.filter((a) => [a.leadId, a.backupId, ...a.otherIds].includes(id)) })}><Download /></Button>}
+          {!DEMO && <Button variant="outline" size="icon" className="md:size-10" aria-label="Exporter la fiche" title="Exporter tout ce qui concerne cette personne" onClick={() => downloadJson(`fiche-${person.name}`, { person, notes, commitments: mine(data.commitments), tasks: mine(data.tasks), objectives: goals, trainings, ratings: mine(data.ratings), areas: data.areas.filter((a) => [a.leadId, a.backupId, ...a.otherIds].includes(id)) })}><Download /></Button>}
           <Button variant="outline" size="icon" className="md:size-10" aria-label="Supprimer la fiche" onClick={() => setConfirm(true)}><Trash2 /></Button>
         </div>
       </div>
 
       <Tabs label="Rubriques de la fiche" value={view} onChange={setView} items={[
-        { value: "follow", label: "Suivi", count: commitments.filter((c) => !c.done).length + tasks.length },
+        { value: "follow", label: "Prochain échange", count: person.topics.length },
         { value: "notes", label: "Échanges et notes", count: notes.length },
         { value: "goals", label: "Objectifs", count: goals.length },
         { value: "growth", label: "Compétences et évolution" },
       ]}>
         {view === "follow" && (
-          <div className="grid gap-8">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div className="grid content-start gap-8">
+            <Topics person={person} />
             <Section title="Engagements" action={<Add onClick={() => openForm("commitments", { personId: id })}>Engagement</Add>}>
-              {commitments.length ? <Panel><ul className="divide-y">{commitments.map((c) => <CommitmentRow key={c.id} item={c} />)}</ul></Panel> : <Empty>Aucun engagement avec {person.name}.</Empty>}
+              {commitments.length ? <Panel><ul className="divide-y">{commitments.map((c) => <CommitmentRow key={c.id} item={c} />)}</ul></Panel> : <Empty>Aucun engagement en cours avec {person.name}.</Empty>}
             </Section>
             <Section title="Mes actions" action={<Add onClick={() => openForm("tasks", { personId: id })}>Tâche</Add>}>
               {tasks.length ? <Panel><ul className="divide-y">{tasks.map((t) => <TaskRow key={t.id} task={t} />)}</ul></Panel> : <Empty>Rien à faire pour {person.name}.</Empty>}
             </Section>
+          </div>
+          <div className="grid content-start gap-8">
+            <RecordExchange person={person} />
+            <LastExchange person={person} />
+            <SinceExchange person={person} />
+          </div>
           </div>
         )}
         {view === "notes" && (
