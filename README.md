@@ -50,8 +50,11 @@ c'est le VPS qui vient chercher la dernière version publiée, toutes les dix mi
 
 ```bash
 curl -fsSLo install.sh https://raw.githubusercontent.com/nicolasroche13/Manager-Hub/main/deploy/install.sh
-sudo bash install.sh todo.nicolas-roche.fr
+sudo bash install.sh hub.exemple.fr
 ```
+
+Si Caddy tourne déjà sur le VPS, directement ou dans Docker, il est utilisé. Le script n'y touche pas :
+il affiche le bloc à ajouter au Caddyfile.
 
 **Publier une version**, depuis `main` sur le PC :
 

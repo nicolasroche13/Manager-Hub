@@ -12,8 +12,10 @@ stop() { echo "[manager-hub] ERREUR : $*" >&2; exit 1; }
 version() { cat "$BASE/version" 2>/dev/null || true; }
 
 compose() { # compose <version> <arguments...>
-  local v="$1"; shift
-  HUB_VERSION="$v" docker compose --env-file "$BASE/config.env" -f "$BASE/releases/$v/deploy/compose.yaml" "$@"
+  local v="$1" mode; shift
+  mode="$(sed -n 's/^HUB_MODE=//p' "$BASE/config.env")"
+  HUB_VERSION="$v" docker compose --env-file "$BASE/config.env" \
+    -f "$BASE/releases/$v/deploy/compose.yaml" -f "$BASE/releases/$v/deploy/compose.${mode:-caddy}.yaml" "$@"
 }
 
 demarrer() { compose "$1" up -d --remove-orphans --wait --wait-timeout 90; }

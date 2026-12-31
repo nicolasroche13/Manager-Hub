@@ -1,0 +1,11 @@
+# Mode « reseau » : un Caddy déjà présent dans Docker joint l'appli par son réseau.
+services:
+  app:
+    networks:
+      default:
+      proxy:
+        aliases: [manager-hub]
+networks:
+  proxy:
+    external: true
+    name: ${HUB_NETWORK:?}
