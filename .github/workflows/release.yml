@@ -1,0 +1,24 @@
+# Une étiquette vX.Y.Z devient une version publiée si tous les contrôles réussissent.
+# Le VPS installe la dernière version publiée.
+name: Publication
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: read
+jobs:
+  controles:
+    uses: ./.github/workflows/ci.yml
+  publier:
+    needs: controles
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

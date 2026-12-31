@@ -1,9 +1,12 @@
+import sqlite3
+
 import pytest
 from alembic import command
 from conftest import ALEMBIC, PASSWORD
 from fastapi.testclient import TestClient
 
-from app import auth
+from app import auth, backup
+from app.config import settings
 from app.main import app, create_app
 from app.password import set_password
 
@@ -60,3 +63,19 @@ def test_never_serves_files_outside_dist(tmp_path, path):
     client = TestClient(create_app(tmp_path / "dist"))
     assert client.get("/").text == "interface"
     assert client.get(path).status_code == 404
+
+
+def test_backup_keeps_only_the_latest(tmp_path, monkeypatch):
+    source = tmp_path / "hub.db"
+    sqlite3.connect(source).close()
+    folder = tmp_path / "backups"
+    folder.mkdir()
+    for day in range(1, 5):
+        (folder / f"hub-202601{day:02}-030000.db").touch()
+    (folder / "avant-v0.3.0.db").touch()
+    monkeypatch.setattr(settings, "db_path", source)
+    monkeypatch.setattr(backup, "KEPT", 2)
+    backup.main()
+    assert len(list(folder.glob("hub-*.db"))) == 2
+    assert not (folder / "hub-20260103-030000.db").exists()
+    assert (folder / "avant-v0.3.0.db").exists()
