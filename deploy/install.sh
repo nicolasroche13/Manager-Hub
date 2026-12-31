@@ -13,6 +13,7 @@ PORT="${HUB_PORT:-8765}"
 etape() { printf '\n\033[1;34m== %s\033[0m\n' "$*"; }
 stop() { printf '\n\033[1;31mArrêt : %s\033[0m\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || stop "relance avec sudo."
+[ ! -f "$BASE/compose.yaml" ] || stop "ce serveur a sa propre configuration ($BASE/compose.yaml). N'utilise pas cet installateur, mais « manager-hub update »."
 [ -n "$DOMAINE" ] || stop "indique le domaine : sudo bash install.sh hub.exemple.fr"
 
 etape "1/5 Vérifications"
@@ -54,7 +55,7 @@ esac
 
 etape "2/5 Outils"
 apt-get update -qq
-apt-get install -y -qq git curl jq ca-certificates
+apt-get install -y -qq git curl jq python3 ca-certificates
 if ! docker compose version >/dev/null 2>&1; then
   apt-get install -y -qq docker.io docker-compose-v2 docker-buildx
 fi
@@ -76,10 +77,10 @@ etape "4/5 Mise en service"
 version="$(curl -fsS "https://api.github.com/repos/$DEPOT/releases/latest" | jq -r .tag_name)" ||
   stop "aucune version publiée sur GitHub. Lance d'abord « make release » sur ton PC."
 git -C "$BASE/depot.git" fetch -q origin '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
-outil="$(mktemp)"
-git -C "$BASE/depot.git" show "$version:deploy/manager-hub" >"$outil"
-bash "$outil" update
-rm -f "$outil"
+outil="$(mktemp -d)"
+git -C "$BASE/depot.git" archive "$version" deploy | tar -x -C "$outil"
+bash "$outil/deploy/manager-hub" update
+rm -rf "$outil"
 ln -sfn "$BASE/current/deploy/manager-hub" /usr/local/bin/manager-hub
 
 minuterie() { # nom, description, fréquence

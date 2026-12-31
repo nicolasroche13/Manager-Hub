@@ -40,6 +40,8 @@ tout ou rien. Si la révision est dépassée, il répond 409 et l'interface rech
 ## Déploiement
 
 - Le VPS installe la dernière version publiée. Ne publie jamais de version (`make release`) sans l'accord de Nico.
+- La production tourne derrière un Caddy partagé, avec sa propre configuration et une liste de versions approuvées. Ne change ni le port 8765, ni l'utilisateur 10001, ni `/srv/data`, ni les variables `HUB_*` sans prévenir Nico.
+- Ne mets dans le dépôt aucun détail du serveur : adresses IP, autres sites, ports internes.
 - Aucun secret dans le dépôt ni dans les workflows : il est public.
 - Une migration doit fonctionner sur une base déjà remplie.
 
