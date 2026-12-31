@@ -6,7 +6,7 @@ from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import auth, data
+from app import api_v1, auth, data, tokens
 from app.config import ROOT, settings
 
 HEADERS = {
@@ -41,6 +41,8 @@ def create_app(dist: Path = ROOT / "frontend" / "dist") -> FastAPI:
 
     api.include_router(auth.router)
     api.include_router(data.router)
+    api.include_router(tokens.router)
+    api.include_router(api_v1.router)
     app.include_router(api)
 
     @app.get("/{path:path}", include_in_schema=False)

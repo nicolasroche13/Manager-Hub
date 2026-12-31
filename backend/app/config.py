@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     allowed_hosts: str = "localhost,127.0.0.1"
     # À activer dès que l'application est servie en HTTPS.
     https: bool = False
+    timezone: str = "Europe/Paris"
 
     @property
     def database_file(self) -> Path:

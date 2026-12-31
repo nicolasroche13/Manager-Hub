@@ -37,6 +37,11 @@ Mot de passe oublié : relance `make password`. Tes données sont conservées.
 - La base n'est pas chiffrée : active le chiffrement du disque de la machine.
 - Chaque fiche peut être exportée ou supprimée avec tout son historique. Les sauvegardes antérieures gardent les données supprimées : efface-les aussi si besoin.
 
+## Brancher un agent
+
+Crée une clé dans **Réglages > Accès des agents**, avec seulement les droits nécessaires.
+Le mode d'emploi est dans [docs/API.md](docs/API.md).
+
 ## Du PC au VPS
 
 ```
