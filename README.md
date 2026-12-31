@@ -1,54 +1,53 @@
-# Manager Hub, maquette interactive
+# Manager Hub
 
-Maquette frontend de l'application, avec des données fictives. Aucun backend, aucune connexion externe.
-**N'y saisis pas d'informations réelles sur ton équipe** : tout reste en clair dans le navigateur.
+Application personnelle de management de proximité : tâches, engagements, notes, collaborateurs,
+objectifs, compétences, formations et organisation de l'équipe.
 
-## Lancer
+React, TypeScript et Tailwind côté interface. FastAPI et SQLite côté serveur.
 
-Il faut Node.js 22 ou plus récent.
+## Installer
 
-```bash
-npm ci
-npm run dev        # http://127.0.0.1:5173
-```
-
-Pour tester l'installation en PWA (menu du navigateur, « Installer ») :
+Il faut Python 3.11 ou plus, Node.js 22 ou plus, et `make`.
+Sous Ubuntu : `sudo apt install make python3-venv`.
 
 ```bash
-npm run build && npm run preview   # http://127.0.0.1:4173
+make setup      # une seule fois
+make password   # choisis ton mot de passe
+make start      # http://127.0.0.1:8765
 ```
 
-`npm run build:single` produit `dist-single/index.html`, toute l'application dans un seul fichier.
+Mot de passe oublié : relance `make password`. Tes données sont conservées.
 
-## Parcours à tester
+## Au quotidien
 
-1. **Tâches** : coche « Valider le planning d'astreinte ». La prochaine occurrence apparaît dans « À venir ».
-2. **Engagements** : reporte un engagement, puis ouvre son historique.
-3. **Collaborateurs** : ouvre une fiche et ajoute une note d'échange. Elle apparaît aussi dans Notes.
-4. **Compétences** : clique sur une case, change le niveau, observe l'évolution. Essaie « À renforcer ».
-5. **Organisation** : donne un suppléant à « Messagerie ». L'alerte se met à jour.
-6. **Recherche** : `Ctrl K`, puis « formation yanis ».
-7. **Réglages** : active le budget, exporte, efface tout, puis réimporte.
-
-## Organisation du code
-
-| Dossier | Rôle |
+| Commande | Effet |
 |---|---|
-| `src/lib/types.ts` | Modèle de données, base des futures tables |
-| `src/lib/store.ts` | Seul endroit qui lit et écrit les données |
-| `src/lib/seed.ts` | Données fictives |
-| `src/components/forms.tsx` | Un formulaire unique, chaque type décrit ses champs |
-| `src/components/ui/` | Composants de base, aux conventions shadcn/ui (Radix, Tailwind) |
-| `src/pages/` | Une page par module |
+| `make start` | Lance l'application |
+| `make backup` | Copie datée de la base dans `data/backups` |
+| `make dev` | Mode développement, http://127.0.0.1:5173 |
+| `make check` | Style, tests et compilation, à lancer avant chaque commit |
+| `make docker` | Lance avec Docker (puis `docker compose exec app python -m app.password`) |
 
-Les composants de `ui/` ont été écrits à la main : le registre shadcn/ui n'était pas accessible.
-`components.json` est en place pour ajouter des composants officiels avec `npx shadcn@latest add`.
+**Restaurer une sauvegarde** : arrête l'application, puis copie le fichier voulu sur `data/hub.db`.
 
-## Choix de conception
+## Protection des données
 
-- **Une note d'échange est une note.** L'historique d'un collaborateur est la liste des notes liées à sa fiche.
-- **Tâche ou engagement ?** Une tâche, c'est ce que je fais. Un engagement, c'est ce que quelqu'un attend.
-- **Un seul tableau de bord.** Les autres pages sont des listes de travail.
-- **Aucune moyenne ni classement par personne.** La couverture se lit par compétence.
-- **Fragile** : un périmètre que moins de deux personnes peuvent couvrir.
-- **À renforcer** : moins de personnes au niveau 3 ou plus que le nombre souhaité.
+- La base, les sauvegardes et les exports restent dans `data/`, exclu de git. N'ajoute jamais de vraies données au dépôt.
+- L'accès demande un mot de passe. Cinq échecs bloquent les essais pendant cinq minutes.
+- La base n'est pas chiffrée : active le chiffrement du disque de la machine.
+- Chaque fiche peut être exportée ou supprimée avec tout son historique. Les sauvegardes antérieures gardent les données supprimées : efface-les aussi si besoin.
+
+## Mettre en ligne, plus tard
+
+1. Placer un proxy HTTPS devant `127.0.0.1:8765`.
+2. Dans `.env` : `HUB_HTTPS=true` et `HUB_ALLOWED_HOSTS=ton-domaine.fr`.
+3. Planifier `make backup` et copier les sauvegardes ailleurs.
+
+Derrière un proxy, la limite d'essais du mot de passe porte sur l'ensemble des visiteurs.
+
+## Versions
+
+Une branche par sujet, une pull request, puis fusion dans `main` quand les contrôles sont verts.
+Les versions sont marquées par des étiquettes (`v0.1.0` : maquette, `v0.2.0` : première version complète).
+
+L'organisation du code et les règles de développement sont dans `AGENTS.md`.

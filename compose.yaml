@@ -1,0 +1,14 @@
+name: manager-hub
+services:
+  app:
+    build: .
+    user: "${UID:-1000}:${GID:-1000}"
+    restart: unless-stopped
+    environment:
+      HUB_DB_PATH: /srv/data/hub.db
+      HUB_ALLOWED_HOSTS: ${HUB_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      HUB_HTTPS: ${HUB_HTTPS:-false}
+    ports:
+      - "127.0.0.1:8765:8765" # Garder 127.0.0.1 : sinon l'appli est ouverte au réseau.
+    volumes:
+      - ./data:/srv/data

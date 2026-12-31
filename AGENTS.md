@@ -1,30 +1,45 @@
 # Consignes pour les agents de développement
 
-Lis `README.md`, puis `src/lib/types.ts` et `src/lib/store.ts` avant toute modification.
+## Organisation
 
-## État du projet
+| Fichier | Rôle |
+|---|---|
+| `backend/app/models.py` | Tables |
+| `backend/app/schemas.py` | Formats de l'API, miroir de `types.ts` |
+| `backend/app/data.py` | `GET /api/data` lit tout, `PATCH /api/data` enregistre un lot |
+| `backend/app/auth.py` | Mot de passe et sessions |
+| `frontend/src/lib/types.ts` | Modèle de données de l'interface |
+| `frontend/src/lib/store.ts` | Seul point d'accès aux données pour les pages |
+| `frontend/src/lib/sync.ts` | Envoi des différences, conflits, coupures, connexion |
+| `frontend/src/components/forms.tsx` | Formulaire unique, `describe()` liste les champs |
+| `frontend/src/pages/` | Une page par module |
 
-Phase 1 : maquette frontend à valider. **Ne crée pas de backend tant que Nico n'a pas validé la maquette.**
+## Comment les données circulent
+
+Une page appelle `save`, `remove` ou `change`. L'écran change tout de suite. `sync.ts` compare avec la
+dernière version enregistrée et envoie la différence avec son numéro de révision. Le serveur applique
+tout ou rien. Si la révision est dépassée, il répond 409 et l'interface recharge.
+
+## Ajouter un champ
+
+1. `types.ts`, `seed.ts` et `describe()` dans `forms.tsx`
+2. `schemas.py` et `models.py`
+3. `make migration m="ajout de ..."`, puis relire la migration. Une colonne obligatoire a besoin d'un `server_default`.
+4. Un test dans `backend/tests/test_data.py`
 
 ## Règles
 
 - Interface en français, avec tutoiement. Code en anglais, commentaires en français.
-- Les pages ne touchent jamais à `localStorage` : passe par `store.ts`.
-- Un nouveau champ se déclare dans `types.ts`, `seed.ts` et `describe()` de `forms.tsx`.
-- Couleurs : uniquement les variables de `index.css`. Vérifie les thèmes clair et sombre.
-- Toute zone cliquable mesure au moins 44 px sur téléphone.
-- Données fictives uniquement, dans le code comme dans les tests.
+- **Aucune donnée réelle** dans le code, les tests, les commits ou les messages. N'ouvre jamais `data/` ni `.env`.
+- N'affiche pas un prénom seul : utilise `shortName`, plusieurs personnes peuvent porter le même.
+- Couleurs : uniquement les variables de `index.css`. Vérifie clair, sombre, 390 px et 1440 px.
+- Ne modifie jamais une migration déjà fusionnée dans `main`.
 - N'ajoute aucune dépendance ni fonctionnalité sans demander.
 - Hors périmètre : Microsoft 365, IA, réunions, ticketing, notation automatique, fonctions SaaS.
 
-## Avant de dire « terminé »
+## Git
 
-`npm run build` doit réussir. Vérifie la page modifiée à 390 px et à 1440 px de large.
-Une demande = une petite modification = un commit.
-
-## Suite prévue, après validation
-
-1. API FastAPI et SQLite reprenant `types.ts`, avec migrations et tests.
-2. Connexion par compte avant toute donnée réelle ou mise en ligne.
-3. Remplacement de l'intérieur de `store.ts` par des appels à l'API, sans toucher aux pages.
-4. Docker Compose, sauvegardes, export et suppression par collaborateur.
+- Jamais de commit direct sur `main`. Branche `feat/...` ou `fix/...`, puis pull request.
+- Une demande = une petite pull request.
+- `make check` doit réussir avant chaque commit. Ne désactive jamais un test pour y arriver.
+- Après deux essais ratés, arrête-toi et explique le blocage.
