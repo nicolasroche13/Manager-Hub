@@ -7,16 +7,17 @@ import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, Select, Textarea } from "@/components/ui/fields";
-import { today } from "@/lib/dates";
-import { change, save, useData } from "@/lib/store";
-import { COMMITMENT, NOTE_CATEGORIES, PRIORITY, REPEAT, TASK_CATEGORIES, TRAINING_STATUS, type Collection, type Data } from "@/lib/types";
+import { addDays, shortDate, today } from "@/lib/dates";
+import { lengthOf } from "@/lib/leave";
+import { change, remove, save, skillGroups, taskCategories, useData } from "@/lib/store";
+import { COMMITMENT, LEAVE, NOTE_CATEGORIES, PRIORITY, REPEAT, TRAINING_STATUS, type Collection, type Data, type Leave } from "@/lib/types";
 import { newId } from "@/lib/utils";
 
 type Values = Record<string, any>;
 type Field = {
   key: string;
   label: string;
-  type?: "text" | "textarea" | "date" | "number" | "select" | "people" | "steps" | "tags" | "photo";
+  type?: "text" | "textarea" | "date" | "number" | "select" | "people" | "steps" | "tags" | "photo" | "choice" | "checkbox";
   options?: [string, string][];
   required?: boolean;
   half?: boolean;
@@ -30,7 +31,7 @@ const NONE: [string, string] = ["", "Aucun"];
 const entries = (record: Record<string, string>) => Object.entries(record);
 const same = (list: string[]): [string, string][] => list.map((v) => [v, v]);
 
-function describe(kind: FormKind, data: Data): { one: string; isNew: string; blank: Values; fields: Field[] } {
+function describe(kind: FormKind, data: Data): { one: string; isNew: string; blank: Values; fields: Field[]; check?: (values: Values) => Record<string, string> } {
   const people = data.people.map((p): [string, string] => [p.id, p.name]);
   const objectives = data.objectives.map((o): [string, string] => [o.id, o.title]);
   const person: Field = { key: "personId", label: "Collaborateur", type: "select", options: [NONE, ...people], half: true };
@@ -40,15 +41,16 @@ function describe(kind: FormKind, data: Data): { one: string; isNew: string; bla
     case "tasks":
       return {
         one: "la tâche", isNew: "Nouvelle tâche",
-        blank: { title: "", notes: "", priority: "normal", category: "Équipe", due: today(), status: "todo", repeat: "none", subtasks: [], personId: "", objectiveId: "", doneOn: "" },
+        blank: { title: "", notes: "", priority: "normal", category: "Équipe", due: today(), status: "todo", repeat: "none", subtasks: [], personId: "", objectiveId: "", doneOn: "", tags: [] },
         fields: [
           { key: "title", label: "Que faut-il faire ?", required: true },
           { key: "due", label: "Échéance", type: "date", half: true },
           { key: "priority", label: "Priorité", type: "select", options: entries(PRIORITY), half: true },
-          { key: "category", label: "Catégorie", type: "select", options: same(TASK_CATEGORIES), half: true },
+          { key: "category", label: "Catégorie", type: "choice", options: same(taskCategories(data)), half: true, required: true },
           { key: "status", label: "État", type: "select", options: [["todo", "À faire"], ["waiting", "En attente"], ["done", "Terminée"]], half: true },
           person, objective,
           { key: "repeat", label: "Se répète", type: "select", options: entries(REPEAT) },
+          { key: "tags", label: "Étiquettes", type: "tags", hint: "Séparées par des virgules." },
           { key: "subtasks", label: "Sous-tâches", type: "steps" },
           { key: "notes", label: "Précisions", type: "textarea" },
         ],
@@ -80,7 +82,7 @@ function describe(kind: FormKind, data: Data): { one: string; isNew: string; bla
     case "people":
       return {
         one: "la fiche", isNew: "Nouveau collaborateur",
-        blank: { name: "", role: "", responsibilities: "", scope: [], build: 50, aspirations: "", plan: [], photo: "", topics: [], touchpointDays: 30 },
+        blank: { name: "", role: "", responsibilities: "", scope: [], build: 50, aspirations: "", plan: [], photo: "", topics: [], touchpointDays: 30, restDays: 0 },
         fields: [
           { key: "name", label: "Nom", required: true, half: true },
           { key: "role", label: "Fonction", half: true },
@@ -88,6 +90,7 @@ function describe(kind: FormKind, data: Data): { one: string; isNew: string; bla
           { key: "scope", label: "Périmètre technique", type: "tags", hint: "Séparez les éléments par des virgules." },
           { key: "build", label: "Part de Build (en %)", type: "number", max: 100, hint: "Le reste correspond au Run." },
           { key: "touchpointDays", label: "Me prévenir après (jours sans échange)", type: "number", max: 365, hint: "0 pour ne pas être prévenu." },
+          { key: "restDays", label: "Repos à poser par an (jours)", type: "number", max: 366, hint: "0 si la personne n’est pas concernée." },
           { key: "aspirations", label: "Aspirations professionnelles", type: "textarea" },
           { key: "plan", label: "Plan de développement", type: "steps" },
           { key: "photo", label: "Photo (facultative)", type: "photo" },
@@ -110,7 +113,7 @@ function describe(kind: FormKind, data: Data): { one: string; isNew: string; bla
         blank: { name: "", group: "", needed: 2 },
         fields: [
           { key: "name", label: "Compétence", required: true },
-          { key: "group", label: "Famille", half: true, required: true },
+          { key: "group", label: "Famille", type: "choice", options: same(skillGroups(data)), half: true, required: true },
           { key: "needed", label: "Personnes autonomes souhaitées", type: "number", half: true, max: 99 },
         ],
       };
@@ -140,6 +143,25 @@ function describe(kind: FormKind, data: Data): { one: string; isNew: string; bla
           { key: "otherIds", label: "Peuvent aussi intervenir", type: "people" },
         ],
       };
+    case "leaves":
+      return {
+        one: "l’absence", isNew: "Poser une absence",
+        blank: { personId: people[0]?.[0] ?? "", kind: "rest", startOn: today(), endOn: today(), half: false },
+        fields: [
+          { key: "personId", label: "Collaborateur", type: "select", options: people, required: true, half: true },
+          { key: "kind", label: "Nature", type: "select", options: entries(LEAVE), half: true },
+          { key: "startOn", label: "Du", type: "date", required: true, half: true },
+          { key: "endOn", label: "Au (inclus)", type: "date", required: true, half: true },
+          { key: "half", label: "Demi-journée", type: "checkbox", when: (v) => v.startOn === v.endOn },
+        ],
+        check: (v): Record<string, string> => {
+          if (v.endOn < v.startOn) return { endOn: "La fin précède le début" };
+          if (v.endOn > addDays(v.startOn, 366)) return { endOn: "Période trop longue" };
+          if (!lengthOf(v as Leave)) return { startOn: "Aucun jour ouvré sur cette période" };
+          const other = data.leaves.find((l) => l.id !== v.id && l.personId === v.personId && l.startOn <= v.endOn && l.endOn >= v.startOn);
+          return other ? { startOn: `Déjà une absence du ${shortDate(other.startOn)} au ${shortDate(other.endOn)}` } : {};
+        },
+      };
   }
 }
 
@@ -160,7 +182,7 @@ export function FormHost() {
 
 function EntityForm({ kind, initial, onClose }: { kind: FormKind; initial: Values; onClose: () => void }) {
   const data = useData();
-  const { one, isNew, blank, fields } = describe(kind, data);
+  const { one, isNew, blank, fields, check } = describe(kind, data);
   const [values, setValues] = useState<Values>({ ...blank, ...structuredClone(initial) });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const visible = fields.filter((f) => !f.when || f.when(values));
@@ -168,16 +190,19 @@ function EntityForm({ kind, initial, onClose }: { kind: FormKind; initial: Value
   function submit(event: FormEvent) {
     event.preventDefault();
     const missing = visible.filter((f) => f.required && !String(values[f.key] ?? "").trim());
-    if (missing.length) {
-      setErrors(Object.fromEntries(missing.map((f) => [f.key, "À compléter"])));
-      document.getElementById(`f-${missing[0].key}`)?.focus();
+    const found = missing.length ? Object.fromEntries(missing.map((f) => [f.key, "À compléter"])) : (check?.(values) ?? {});
+    const [first] = Object.keys(found);
+    if (first) {
+      setErrors(found);
+      document.getElementById(`f-${first}`)?.focus();
       return;
     }
     const item: Values = { ...values, id: values.id ?? newId() };
     for (const f of fields) {
       if (f.type === "steps") item[f.key] = item[f.key].filter((s: { text: string }) => s.text.trim());
       if (f.type === "number") item[f.key] = Math.min(f.max ?? Infinity, Math.max(0, Number(item[f.key]) || 0));
-      if (f.when && !f.when(values)) item[f.key] = "";
+      if (f.when && !f.when(values)) item[f.key] = blank[f.key];
+      if (f.type === "choice") item[f.key] = item[f.key].trim();
     }
     if (kind === "tasks") item.doneOn = item.status === "done" ? item.doneOn || today() : "";
     save(kind, item as Data[FormKind][number], values.id ? undefined : "Enregistré");
@@ -188,9 +213,10 @@ function EntityForm({ kind, initial, onClose }: { kind: FormKind; initial: Value
     <Dialog open onClose={onClose} title={values.id ? `Modifier ${one}` : isNew}>
       <form onSubmit={submit} noValidate className="grid grid-cols-2 gap-x-3 gap-y-4">
         {visible.map((f) => (
-          <FieldControl key={f.key} field={f} value={values[f.key]} error={errors[f.key]} onChange={(v) => { setValues((old) => ({ ...old, [f.key]: v })); setErrors({}); }} />
+          <FieldControl key={f.key} field={f} value={values[f.key]} error={errors[f.key]} onChange={(v) => { setValues((old) => ({ ...old, [f.key]: v, ...(f.key === "startOn" && v > old.endOn ? { endOn: v } : {}) })); setErrors({}); }} />
         ))}
         <div className="col-span-2 mt-2 flex justify-end gap-2">
+          {kind === "leaves" && values.id && <Button variant="destructive" className="mr-auto" onClick={() => { remove("leaves", values.id); onClose(); }}>Supprimer</Button>}
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button type="submit">Enregistrer</Button>
         </div>
@@ -207,13 +233,21 @@ function FieldControl({ field: f, value, error, onChange }: { field: Field; valu
   const grouped = f.type === "steps" || f.type === "people";
   const Label = grouped ? "span" : "label";
 
+  if (f.type === "checkbox")
+    return (
+      <label className="col-span-2 flex min-h-11 items-center gap-3">
+        <input type="checkbox" id={id} className="size-5 accent-primary" checked={value} onChange={(e) => onChange(e.target.checked)} />{f.label}
+      </label>
+    );
+
   return (
     <div className={f.half ? "col-span-2 sm:col-span-1" : "col-span-2"} {...(grouped ? { role: "group", "aria-labelledby": `${id}-label` } : {})}>
       <Label id={`${id}-label`} {...(grouped ? {} : { htmlFor: id })} className="mb-1 block text-sm font-medium">{f.label}</Label>
 
       {f.type === "textarea" ? <Textarea {...common} value={value} onChange={(e) => onChange(e.target.value)} />
         : f.type === "select" ? <Select {...common} value={value} onChange={(e) => onChange(e.target.value)}>{f.options!.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</Select>
-        : f.type === "tags" ? <Input {...common} defaultValue={value.join(", ")} onChange={(e) => onChange(e.target.value.split(",").map((s) => s.trim()).filter(Boolean))} />
+        : f.type === "choice" ? <Choice {...common} label={f.label} value={value} options={f.options!} onChange={onChange} />
+        : f.type === "tags" ? <Input {...common} defaultValue={value.join(", ")} onChange={(e) => onChange(e.target.value.split(",").map((s) => s.trim().replace(/^@/, "")).filter(Boolean))} />
         : f.type === "photo" ? <Photo {...common} value={value} onChange={onChange} />
         : f.type === "steps" ? <Steps value={value} onChange={onChange} />
         : f.type === "people" ? (
@@ -229,6 +263,25 @@ function FieldControl({ field: f, value, error, onChange }: { field: Field; valu
 
       {describedBy && <p id={describedBy} className={`mt-1 text-[13px] ${error ? "font-medium text-late" : "text-muted-foreground"}`}>{error ?? f.hint}</p>}
     </div>
+  );
+}
+
+/** Liste des valeurs déjà utilisées, avec la possibilité d'en créer une. */
+function Choice({ value, options, label, onChange, ...props }: { value: string; options: [string, string][]; label: string; onChange: (value: string) => void; id: string }) {
+  const [creating, setCreating] = useState(!options.length);
+  if (creating)
+    return (
+      <div className="flex gap-1">
+        <Input {...props} autoFocus={options.length > 0} maxLength={60} placeholder={`Nouvelle ${label.toLowerCase()}`} value={value} onChange={(e) => onChange(e.target.value)} />
+        {options.length > 0 && <Button variant="ghost" size="icon" className="md:size-10" aria-label="Revenir à la liste" onClick={() => { setCreating(false); onChange(""); }}><X /></Button>}
+      </div>
+    );
+  return (
+    <Select {...props} value={value} onChange={(e) => { if (e.target.value === "+") { setCreating(true); onChange(""); } else onChange(e.target.value); }}>
+      {!options.some(([v]) => v === value) && <option value={value}>{value || "Choisir…"}</option>}
+      {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+      <option value="+">+ Nouvelle {label.toLowerCase()}…</option>
+    </Select>
   );
 }
 

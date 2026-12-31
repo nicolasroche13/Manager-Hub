@@ -34,6 +34,7 @@ export function TaskRow({ task }: { task: Task }) {
             {task.priority === "high" && !done && <span className="font-medium text-late">Priorité haute</span>}
             {task.status === "waiting" && <Badge tone="wait">En attente</Badge>}
             <span>{task.category}</span>
+            {task.tags.map((t) => <span key={t} className="text-accent-foreground">@{t}</span>)}
             <PersonLink person={person} />
             {objective && <a href="#objectifs" className="truncate underline-offset-4 hover:underline">{objective.title}</a>}
             {task.repeat !== "none" && <span className="inline-flex items-center gap-1"><Repeat2 className="size-4" />{REPEAT[task.repeat]}</span>}

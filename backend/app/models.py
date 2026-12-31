@@ -33,6 +33,8 @@ class Person(Item, Base):
     topics: Mapped[list] = mapped_column(JSON, server_default="[]")
     # Nombre de jours sans échange avant un rappel, 0 pour aucun rappel.
     touchpoint_days: Mapped[int] = mapped_column(server_default="30")
+    # Repos à poser par an, 0 si la personne n'est pas concernée.
+    rest_days: Mapped[int] = mapped_column(server_default="0")
 
 
 class Objective(Item, Base):
@@ -58,6 +60,7 @@ class Task(Item, Base):
     person_id: Mapped[str | None] = mapped_column(link("people"))
     objective_id: Mapped[str | None] = mapped_column(link("objectives"))
     done_on: Mapped[date | None]
+    tags: Mapped[list] = mapped_column(JSON, server_default="[]")
 
 
 class Commitment(Item, Base):
@@ -114,6 +117,17 @@ class Note(Item, Base):
     person_id: Mapped[str | None] = mapped_column(link("people"))
     objective_id: Mapped[str | None] = mapped_column(link("objectives"))
     task_id: Mapped[str | None] = mapped_column(link("tasks"))
+
+
+class Leave(Item, Base):
+    """Absence : dates et nature seulement, jamais le motif."""
+
+    __tablename__ = "leaves"
+    person_id: Mapped[str] = mapped_column(link("people"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    start_on: Mapped[date]
+    end_on: Mapped[date]
+    half: Mapped[bool]
 
 
 class Workspace(Base):

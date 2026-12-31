@@ -10,6 +10,8 @@ import { TrainingRow } from "@/components/trainings";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { downloadJson } from "@/lib/download";
+import { today } from "@/lib/dates";
+import { restByMonth } from "@/lib/leave";
 import { go } from "@/lib/router";
 import { byDue, DEMO, levelOf, remove, useData } from "@/lib/store";
 import { LEVELS } from "@/lib/types";
@@ -30,6 +32,8 @@ export function PersonPage({ id }: { id: string }) {
   if (!person)
     return <Empty>Cette fiche n’existe pas ou a été supprimée. <a className="font-medium text-primary underline" href="#collaborateurs">Retour à l’équipe</a></Empty>;
 
+  const year = Number(today().slice(0, 4));
+  const rest = restByMonth(data, id, year).reduce((a, b) => a + b, 0);
   const mine = <T extends { personId: string }>(list: T[]) => list.filter((x) => x.personId === id);
   const commitments = mine(data.commitments).filter((c) => !c.done).sort(byDue);
   const tasks = mine(data.tasks).filter((t) => t.status !== "done").sort(byDue);
@@ -52,11 +56,12 @@ export function PersonPage({ id }: { id: string }) {
             {person.scope.map((s) => <Badge key={s} tone="blue">{s}</Badge>)}
             <Badge>Build {person.build} %, Run {100 - person.build} %</Badge>
           </p>
+          {person.restDays > 0 && <p className="mt-2 text-sm"><a href="#conges" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">Repos {year} : {rest.toLocaleString("fr-FR")} posés sur {person.restDays}</a></p>}
           {areas.length > 0 && <p className="mt-2 text-sm text-muted-foreground">{areas.map((a) => `${a.name} (${a.leadId === id ? "référence" : "suppléance"})`).join(", ")}</p>}
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => openForm("people", person)}><Pencil />Modifier</Button>
-          {!DEMO && <Button variant="outline" size="icon" className="md:size-10" aria-label="Exporter la fiche" title="Exporter tout ce qui concerne cette personne" onClick={() => downloadJson(`fiche-${person.name}`, { person, notes, commitments: mine(data.commitments), tasks: mine(data.tasks), objectives: goals, trainings, ratings: mine(data.ratings), areas: data.areas.filter((a) => [a.leadId, a.backupId, ...a.otherIds].includes(id)) })}><Download /></Button>}
+          {!DEMO && <Button variant="outline" size="icon" className="md:size-10" aria-label="Exporter la fiche" title="Exporter tout ce qui concerne cette personne" onClick={() => downloadJson(`fiche-${person.name}`, { person, notes, commitments: mine(data.commitments), tasks: mine(data.tasks), objectives: goals, trainings, ratings: mine(data.ratings), leaves: mine(data.leaves), areas: data.areas.filter((a) => [a.leadId, a.backupId, ...a.otherIds].includes(id)) })}><Download /></Button>}
           <Button variant="outline" size="icon" className="md:size-10" aria-label="Supprimer la fiche" onClick={() => setConfirm(true)}><Trash2 /></Button>
         </div>
       </div>
@@ -121,7 +126,7 @@ export function PersonPage({ id }: { id: string }) {
       </Tabs>
 
       {skill && <LevelDialog personId={id} skillId={skill} onClose={() => setSkill("")} />}
-      {confirm && <Confirm title={`Supprimer la fiche de ${person.name} ?`} description="Ses notes, engagements, évaluations, formations et objectifs individuels seront aussi supprimés. Tes tâches sont conservées, sans lien avec la fiche." action="Supprimer la fiche" onClose={() => setConfirm(false)} onConfirm={() => { remove("people", id); go("collaborateurs"); }} />}
+      {confirm && <Confirm title={`Supprimer la fiche de ${person.name} ?`} description="Ses notes, engagements, évaluations, absences, formations et objectifs individuels seront aussi supprimés. Tes tâches sont conservées, sans lien avec la fiche." action="Supprimer la fiche" onClose={() => setConfirm(false)} onConfirm={() => { remove("people", id); go("collaborateurs"); }} />}
     </>
   );
 }

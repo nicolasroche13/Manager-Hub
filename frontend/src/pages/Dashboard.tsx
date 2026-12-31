@@ -1,9 +1,11 @@
-import { CheckCircle2, ListChecks, NotebookPen } from "lucide-react";
+import { ListChecks, NotebookPen } from "lucide-react";
 import { Avatar, Due, Empty, PageHeader, Panel, Progress, Section } from "@/components/bits";
 import { openForm } from "@/components/forms";
+import { QuickTaskInput } from "@/components/quick-task";
 import { CommitmentRow, TaskRow } from "@/components/rows";
 import { Button } from "@/components/ui/button";
-import { addDays, daysUntil, longDate, relativeDate, today } from "@/lib/dates";
+import { addDays, daysUntil, longDate, relativeDate, shortDate, today } from "@/lib/dates";
+import { leaveOn } from "@/lib/leave";
 import { byDue, isToSee, lastExchange, useData } from "@/lib/store";
 import { cn, plural } from "@/lib/utils";
 
@@ -34,12 +36,12 @@ export function Dashboard() {
       <PageHeader title={date[0].toUpperCase() + date.slice(1)} lead={`${summary}.`}>
         {reviewDue && <Button asChild variant="outline"><a href="#revue"><ListChecks />Revue de la semaine</a></Button>}
         <Button variant="outline" onClick={() => openForm("notes")}><NotebookPen />Noter</Button>
-        <Button variant="outline" onClick={() => openForm("tasks")}><CheckCircle2 />Ajouter une tâche</Button>
       </PageHeader>
 
       <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="grid content-start gap-8">
           <Section title="Priorités du jour" action={<More to="taches">Toutes les tâches</More>}>
+            <QuickTaskInput due={now} />
             {focus.length ? <Panel><ul className="divide-y">{focus.map((t) => <TaskRow key={t.id} task={t} />)}</ul></Panel> : <Empty>Tout est à jour. Rien n’est attendu aujourd’hui.</Empty>}
           </Section>
           <Section title="Engagements à traiter" action={<More to="engagements">Tous les engagements</More>}>
@@ -80,6 +82,7 @@ export function Dashboard() {
             {data.people.map((p) => {
               const last = lastExchange(data, p.id);
               const toSee = isToSee(data, p);
+              const away = leaveOn(data, p.id, now);
               const pending = open.filter((c) => c.personId === p.id).length;
               return (
                 <li key={p.id} className="bg-card">
@@ -88,6 +91,7 @@ export function Dashboard() {
                     <span>
                       <span className="block truncate font-medium">{p.name}</span>
                       <span className={cn("block text-sm", toSee ? "font-medium text-wait" : "text-muted-foreground")}>{last ? `Échange : ${relativeDate(last).toLowerCase()}` : "Aucun échange noté"}</span>
+                      {away && <span className="block text-sm font-medium text-primary">Absence jusqu’au {shortDate(away.endOn)}</span>}
                       {p.topics.length > 0 && <span className="block text-sm text-muted-foreground">{plural(p.topics.length, "sujet")} à aborder</span>}
                       {pending > 0 && <span className="block text-sm text-muted-foreground">{plural(pending, "engagement ouvert", "engagements ouverts")}</span>}
                     </span>

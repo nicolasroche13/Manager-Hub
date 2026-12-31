@@ -31,6 +31,7 @@ lint:
 
 test:
 	cd backend && $(PY) -m pytest -q
+	cd frontend && npm test --silent
 
 format:
 	cd backend && $(PY) -m ruff check --fix . && $(PY) -m ruff format .

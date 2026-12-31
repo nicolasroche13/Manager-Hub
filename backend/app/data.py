@@ -27,6 +27,7 @@ TABLES = {
     "trainings": models.Training,
     "areas": models.Area,
     "notes": models.Note,
+    "leaves": models.Leave,
 }
 
 

@@ -13,6 +13,9 @@
 | `frontend/src/lib/sync.ts` | Envoi des différences, conflits, coupures, connexion |
 | `frontend/src/components/forms.tsx` | Formulaire unique, `describe()` liste les champs |
 | `frontend/src/components/exchange.tsx` | Sujets à aborder, préparation et trace d'un échange |
+| `frontend/src/lib/quick-task.ts` | Lecture d'une tâche écrite en une phrase |
+| `frontend/src/lib/leave.ts` | Jours ouvrés, fériés et repos obligatoires |
+| `frontend/tests/` | Tests de ces calculs, lancés par `make test` |
 | `frontend/src/pages/` | Une page par module |
 
 ## Comment les données circulent

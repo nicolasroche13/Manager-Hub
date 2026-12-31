@@ -16,6 +16,8 @@ export type Person = {
   topics: { id: string; text: string; done: boolean }[];
   /** Jours sans échange avant un rappel, 0 pour aucun rappel. */
   touchpointDays: number;
+  /** Repos à poser par an, 0 si la personne n'est pas concernée. */
+  restDays: number;
 };
 
 export type Priority = "high" | "normal" | "low";
@@ -34,6 +36,8 @@ export type Task = {
   personId: string;
   objectiveId: string;
   doneOn: string;
+  /** Étiquettes libres, sans le @. */
+  tags: string[];
 };
 
 /** request : on me l'a demandé. promise : je l'ai promis. decision : à trancher. */
@@ -97,6 +101,9 @@ export type Note = {
   taskId: string;
 };
 
+/** Absence : dates et nature seulement, jamais le motif. */
+export type Leave = { id: string; personId: string; kind: "rest" | "leave" | "other"; startOn: string; endOn: string; half: boolean };
+
 export type Data = {
   people: Person[];
   tasks: Task[];
@@ -107,12 +114,13 @@ export type Data = {
   trainings: Training[];
   areas: Area[];
   notes: Note[];
+  leaves: Leave[];
   settings: { theme: "light" | "dark" | "system"; budget: boolean; budgetTotal: number; lastReview: string };
 };
 
 export type Collection = Exclude<keyof Data, "settings">;
 
-export const COLLECTIONS: Collection[] = ["people", "tasks", "commitments", "objectives", "skills", "ratings", "trainings", "areas", "notes"];
+export const COLLECTIONS: Collection[] = ["people", "tasks", "commitments", "objectives", "skills", "ratings", "trainings", "areas", "notes", "leaves"];
 
 export const PRIORITY: Record<Priority, string> = { high: "Haute", normal: "Normale", low: "Basse" };
 export const REPEAT: Record<Repeat, string> = {
@@ -128,5 +136,6 @@ export const COMMITMENT: Record<CommitmentKind, string> = {
   promise: "J’ai promis",
   decision: "Décision en attente",
 };
+export const LEAVE: Record<Leave["kind"], string> = { rest: "Repos", leave: "Congés", other: "Autre absence" };
 export const LEVELS = ["Non évalué", "Découverte", "Accompagné", "Autonome", "Référent", "Expert"];
 export const TRAINING_STATUS = { wished: "Souhaitée", planned: "Planifiée", done: "Réalisée" } as const;
