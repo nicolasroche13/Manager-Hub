@@ -12,6 +12,10 @@ export type Person = {
   plan: { id: string; text: string; done: boolean }[];
   /** Image réduite, encodée en data URI. */
   photo?: string;
+  /** Sujets à aborder lors du prochain échange. */
+  topics: { id: string; text: string; done: boolean }[];
+  /** Jours sans échange avant un rappel, 0 pour aucun rappel. */
+  touchpointDays: number;
 };
 
 export type Priority = "high" | "normal" | "low";
@@ -103,7 +107,7 @@ export type Data = {
   trainings: Training[];
   areas: Area[];
   notes: Note[];
-  settings: { theme: "light" | "dark" | "system"; budget: boolean; budgetTotal: number };
+  settings: { theme: "light" | "dark" | "system"; budget: boolean; budgetTotal: number; lastReview: string };
 };
 
 export type Collection = Exclude<keyof Data, "settings">;

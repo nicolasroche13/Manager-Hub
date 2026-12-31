@@ -63,6 +63,9 @@ class Person(Schema):
     aspirations: Long
     plan: list[Step] = Field(max_length=100)
     photo: Photo = ""
+    # Valeurs par défaut : les exports d'avant la v0.4 n'ont pas ces champs.
+    topics: list[Step] = Field(default=[], max_length=100)
+    touchpoint_days: int = Field(default=30, ge=0, le=365)
 
 
 class Task(Schema):
@@ -150,6 +153,7 @@ class Preferences(Schema):
     theme: Literal["light", "dark", "system"]
     budget: bool
     budget_total: int = Field(ge=0, le=100_000_000)
+    last_review: OptionalDate = None
 
 
 class Collections(Schema):

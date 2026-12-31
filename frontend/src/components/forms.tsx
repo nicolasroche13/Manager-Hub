@@ -80,13 +80,14 @@ function describe(kind: FormKind, data: Data): { one: string; isNew: string; bla
     case "people":
       return {
         one: "la fiche", isNew: "Nouveau collaborateur",
-        blank: { name: "", role: "", responsibilities: "", scope: [], build: 50, aspirations: "", plan: [], photo: "" },
+        blank: { name: "", role: "", responsibilities: "", scope: [], build: 50, aspirations: "", plan: [], photo: "", topics: [], touchpointDays: 30 },
         fields: [
           { key: "name", label: "Nom", required: true, half: true },
           { key: "role", label: "Fonction", half: true },
           { key: "responsibilities", label: "Responsabilités", type: "textarea" },
           { key: "scope", label: "Périmètre technique", type: "tags", hint: "Séparez les éléments par des virgules." },
           { key: "build", label: "Part de Build (en %)", type: "number", max: 100, hint: "Le reste correspond au Run." },
+          { key: "touchpointDays", label: "Me prévenir après (jours sans échange)", type: "number", max: 365, hint: "0 pour ne pas être prévenu." },
           { key: "aspirations", label: "Aspirations professionnelles", type: "textarea" },
           { key: "plan", label: "Plan de développement", type: "steps" },
           { key: "photo", label: "Photo (facultative)", type: "photo" },

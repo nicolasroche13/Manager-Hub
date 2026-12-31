@@ -24,6 +24,12 @@ export function addMonth(value: string) {
   return iso(d);
 }
 
+/** Le prochain lundi, jamais aujourd'hui. */
+export function nextMonday() {
+  const day = new Date().getDay();
+  return addDays(today(), (8 - day) % 7 || 7);
+}
+
 /** Nombre de jours entre aujourd'hui et la date (négatif = passé). */
 export const daysUntil = (value: string) =>
   Math.round((parse(value).getTime() - parse(today()).getTime()) / 86_400_000);

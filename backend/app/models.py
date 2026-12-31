@@ -29,6 +29,10 @@ class Person(Item, Base):
     aspirations: Mapped[str] = mapped_column(Text)
     plan: Mapped[list] = mapped_column(JSON)
     photo: Mapped[str] = mapped_column(Text)
+    # Sujets à aborder lors du prochain échange.
+    topics: Mapped[list] = mapped_column(JSON, server_default="[]")
+    # Nombre de jours sans échange avant un rappel, 0 pour aucun rappel.
+    touchpoint_days: Mapped[int] = mapped_column(server_default="30")
 
 
 class Objective(Item, Base):
@@ -122,6 +126,7 @@ class Workspace(Base):
     theme: Mapped[str] = mapped_column(String(20))
     budget: Mapped[bool]
     budget_total: Mapped[int]
+    last_review: Mapped[date | None]
 
 
 class LoginSession(Base):

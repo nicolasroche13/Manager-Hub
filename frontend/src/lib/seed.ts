@@ -15,9 +15,15 @@ export function seed(): Data {
     ["p7", "Awa Diallo", "Ingénieure automatisation", "Scripts, rapports et industrialisation.", ["PowerShell", "Graph API"], 75, "Développer des outils internes.", [["Présenter la bibliothèque de scripts", false]]],
     ["p8", "Julien Prat", "Ingénieur support N3", "Escalades et incidents majeurs.", ["Windows 11", "SCCM"], 10, "Passer d’une activité Run à davantage de Build.", [["Participer à un lot du projet Autopilot", false]]],
   ].map(([id, name, role, responsibilities, scope, build, aspirations, plan]) => ({
-    id, name, role, responsibilities, scope, build, aspirations,
+    id, name, role, responsibilities, scope, build, aspirations, touchpointDays: 30, topics: [],
     plan: (plan as [string, boolean][]).map(([text, done], i) => ({ id: `${id}-${i}`, text, done })),
   })) as Data["people"];
+
+  const topics = (id: string, ...texts: string[]) => {
+    people.find((p) => p.id === id)!.topics = texts.map((text, i) => ({ id: `${id}-s${i}`, text, done: false }));
+  };
+  topics("p2", "Réponse sur la formation identités", "Répartition de la revue des accès");
+  topics("p8", "Calendrier de rotation des escalades");
 
   const task = (id: string, title: string, due: string, rest: Partial<Task> = {}): Task => ({
     id, title, due, notes: "", priority: "normal", category: "Équipe", status: "todo",
@@ -112,5 +118,5 @@ export function seed(): Data {
     note("n7", -48, "Échange", "Se dit bien dans son rôle. Accepte de former un suppléant.", { personId: "p3" }),
   ];
 
-  return { people, tasks, commitments, objectives, skills, ratings, trainings, areas, notes, settings: { theme: "system", budget: false, budgetTotal: 12000 } };
+  return { people, tasks, commitments, objectives, skills, ratings, trainings, areas, notes, settings: { theme: "system", budget: false, budgetTotal: 12000, lastReview: "" } };
 }
