@@ -1,10 +1,15 @@
-"""Copie cohérente de la base, même pendant l'utilisation : make backup."""
+"""Copie cohérente de la base, même pendant l'utilisation : make backup.
+
+Garde les 30 dernières. Les copies faites avant une mise à jour ne sont pas comptées.
+"""
 
 import sqlite3
 from contextlib import closing
 from datetime import datetime
 
 from app.config import settings
+
+KEPT = 30
 
 
 def main() -> None:
@@ -17,6 +22,8 @@ def main() -> None:
     with closing(sqlite3.connect(source)) as src, closing(sqlite3.connect(target)) as dst:
         src.backup(dst)
     target.chmod(0o600)
+    for old in sorted(folder.glob(f"{source.stem}-*.db"))[:-KEPT]:
+        old.unlink()
     print(f"Sauvegarde créée : {target}")
 
 

@@ -1,6 +1,6 @@
 PY := $(CURDIR)/.venv/bin/python
 
-.PHONY: setup password dev start check lint test format build migrate migration backup docker
+.PHONY: setup password dev start check lint test format build migrate migration backup docker release
 
 setup: ## Installe tout, une seule fois
 	python3 -m venv .venv
@@ -46,6 +46,15 @@ migration: ## Exemple : make migration m="ajout colonne x"
 
 backup: ## Copie datée dans data/backups
 	cd backend && $(PY) -m app.backup
+
+release: ## Publie une version, installée ensuite par le VPS : make release v=0.3.0
+	@echo "$(v)" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$$' || { echo "Exemple : make release v=0.3.0"; exit 1; }
+	@test "$$(git branch --show-current)" = main || { echo "Reviens sur main : git switch main"; exit 1; }
+	@test -z "$$(git status --porcelain)" || { echo "Des fichiers ne sont pas enregistrés dans git."; exit 1; }
+	git pull --ff-only
+	@test "$$(git rev-parse HEAD)" = "$$(git rev-parse origin/main)" || { echo "Envoie d'abord main sur GitHub."; exit 1; }
+	git tag "v$(v)"
+	git push origin "v$(v)"
 
 docker:
 	UID=$$(id -u) GID=$$(id -g) docker compose up --build -d

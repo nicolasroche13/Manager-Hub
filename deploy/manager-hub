@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# Pilote Manager Hub sur le VPS. Commande installée : sudo manager-hub <action>
+set -euo pipefail
+
+BASE="${HUB_BASE:-/opt/manager-hub}"
+export HUB_DATA="${HUB_DATA:-/srv/manager-hub/data}"
+DEPOT="nicolasroche13/Manager-Hub"
+
+dire() { echo "[manager-hub] $*"; }
+stop() { echo "[manager-hub] ERREUR : $*" >&2; exit 1; }
+
+version() { cat "$BASE/version" 2>/dev/null || true; }
+
+compose() { # compose <version> <arguments...>
+  local v="$1"; shift
+  HUB_VERSION="$v" docker compose --env-file "$BASE/config.env" -f "$BASE/releases/$v/deploy/compose.yaml" "$@"
+}
+
+demarrer() { compose "$1" up -d --remove-orphans --wait --wait-timeout 90; }
+
+# Remplace la base, application arrêtée.
+remettre_base() {
+  rm -f "$HUB_DATA"/hub.db "$HUB_DATA"/hub.db-*
+  install -o 10001 -g 10001 -m 600 "$1" "$HUB_DATA/hub.db"
+}
+
+mettre_a_jour() {
+  local demande="${1:-}" actuelle cible dossier copie=""
+  exec 9>"$BASE/verrou"
+  flock -n 9 || stop "une autre opération est en cours."
+  actuelle="$(version)"
+
+  # La dernière « release » GitHub n'existe que si tous les contrôles ont réussi.
+  cible="${demande:-$(curl -fsS --max-time 20 "https://api.github.com/repos/$DEPOT/releases/latest" | jq -r .tag_name)}"
+  [[ "$cible" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "version inattendue : $cible"
+  if [ "$cible" = "$actuelle" ]; then dire "Déjà à jour ($actuelle)."; return; fi
+  if [ -n "$actuelle" ] && [ "$(printf '%s\n' "$actuelle" "$cible" | sort -V | tail -1)" != "$cible" ]; then
+    stop "$cible est plus ancienne que $actuelle. Publie plutôt une version corrective."
+  fi
+  if [ -z "$demande" ] && [ "$(cat "$BASE/echec" 2>/dev/null)" = "$cible" ]; then
+    dire "$cible a déjà échoué, j'attends la suivante. Pour réessayer : manager-hub update $cible"
+    return
+  fi
+
+  dire "Préparation de $cible (version en service : ${actuelle:-aucune})"
+  git -C "$BASE/depot.git" fetch -q --prune origin '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
+  git -C "$BASE/depot.git" merge-base --is-ancestor "$cible" main || stop "$cible ne vient pas de main."
+  dossier="$BASE/releases/$cible"
+  rm -rf "$dossier"; mkdir -p "$dossier"
+  git -C "$BASE/depot.git" archive "$cible" | tar -x -C "$dossier"
+  # L'ancienne version continue de tourner pendant la construction.
+  docker build -q -t "manager-hub:$cible" "$dossier" >/dev/null
+
+  if [ -n "$actuelle" ]; then
+    compose "$actuelle" stop app
+    if [ -f "$HUB_DATA/hub.db" ]; then
+      mkdir -p "$HUB_DATA/backups"
+      copie="$HUB_DATA/backups/avant-$cible.db"
+      install -o 10001 -g 10001 -m 600 "$HUB_DATA/hub.db" "$copie"
+    fi
+  fi
+
+  if demarrer "$cible"; then
+    echo "$cible" >"$BASE/version"
+    ln -sfn "$dossier" "$BASE/current"
+    rm -f "$BASE/echec"
+    dire "$cible est en service."
+    nettoyer "$cible" "$actuelle"
+    return
+  fi
+
+  echo "$cible" >"$BASE/echec"
+  compose "$cible" logs --tail 40 app >&2 || true
+  [ -n "$actuelle" ] || stop "$cible n'a pas démarré."
+  dire "$cible n'a pas démarré, retour à $actuelle."
+  compose "$cible" stop app || true
+  if [ -n "$copie" ]; then remettre_base "$copie"; fi
+  demarrer "$actuelle" || stop "le retour à $actuelle a aussi échoué. Regarde : manager-hub logs"
+  stop "$cible a échoué. $actuelle est de nouveau en service, tes données sont intactes."
+}
+
+# Garde la version en service et la précédente.
+nettoyer() {
+  local dossier v
+  for dossier in "$BASE"/releases/*/; do
+    v="$(basename "$dossier")"
+    if [ "$v" != "$1" ] && [ "$v" != "$2" ]; then
+      rm -rf "$dossier"
+      docker image rm "manager-hub:$v" >/dev/null 2>&1 || true
+    fi
+  done
+  docker image prune -f >/dev/null
+}
+
+restaurer() {
+  local fichier="${1:-}" v
+  v="$(version)"
+  [ -f "$fichier" ] || stop "indique une sauvegarde, par exemple : $(ls -t "$HUB_DATA"/backups/*.db 2>/dev/null | head -1)"
+  exec 9>"$BASE/verrou"
+  flock -n 9 || stop "une autre opération est en cours."
+  compose "$v" stop app
+  cp "$HUB_DATA/hub.db" "$HUB_DATA/backups/avant-restauration-$(date +%Y%m%d-%H%M%S).db"
+  remettre_base "$fichier"
+  demarrer "$v"
+  dire "Base restaurée depuis $fichier."
+}
+
+principal() {
+  [ "$(id -u)" -eq 0 ] || stop "lance cette commande avec sudo."
+  local action="${1:-aide}"; shift || true
+  case "$action" in
+    update) mettre_a_jour "$@" ;;
+    backup) compose "$(version)" exec -T app python -m app.backup ;;
+    restore) restaurer "$@" ;;
+    password) compose "$(version)" exec app python -m app.password ;;
+    logs) compose "$(version)" logs --tail 100 "$@" ;;
+    status)
+      dire "Version : $(version)"
+      if [ -f "$BASE/echec" ]; then dire "Dernier échec : $(cat "$BASE/echec")"; fi
+      dire "Dernière sauvegarde : $(ls -t "$HUB_DATA"/backups/*.db 2>/dev/null | head -1 || true)"
+      compose "$(version)" ps
+      ;;
+    *) echo "Actions : update [version], backup, restore <fichier>, password, logs, status" ;;
+  esac
+}
+
+principal "$@"
+exit

@@ -37,6 +37,12 @@ tout ou rien. Si la révision est dépassée, il répond 409 et l'interface rech
 - N'ajoute aucune dépendance ni fonctionnalité sans demander.
 - Hors périmètre : Microsoft 365, IA, réunions, ticketing, notation automatique, fonctions SaaS.
 
+## Déploiement
+
+- Le VPS installe la dernière version publiée. Ne publie jamais de version (`make release`) sans l'accord de Nico.
+- Aucun secret dans le dépôt ni dans les workflows : il est public.
+- Une migration doit fonctionner sur une base déjà remplie.
+
 ## Git
 
 - Jamais de commit direct sur `main`. Branche `feat/...` ou `fix/...`, puis pull request.

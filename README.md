@@ -5,9 +5,9 @@ objectifs, compétences, formations et organisation de l'équipe.
 
 React, TypeScript et Tailwind côté interface. FastAPI et SQLite côté serveur.
 
-## Installer
+## Développer sur le PC
 
-Il faut Python 3.11 ou plus, Node.js 22 ou plus, et `make`.
+Sur le PC de développement, avec des données fictives. Il faut Python 3.11 ou plus, Node.js 22 ou plus, et `make`.
 Sous Ubuntu : `sudo apt install make python3-venv`.
 
 ```bash
@@ -37,17 +37,40 @@ Mot de passe oublié : relance `make password`. Tes données sont conservées.
 - La base n'est pas chiffrée : active le chiffrement du disque de la machine.
 - Chaque fiche peut être exportée ou supprimée avec tout son historique. Les sauvegardes antérieures gardent les données supprimées : efface-les aussi si besoin.
 
-## Mettre en ligne, plus tard
+## Du PC au VPS
 
-1. Placer un proxy HTTPS devant `127.0.0.1:8765`.
-2. Dans `.env` : `HUB_HTTPS=true` et `HUB_ALLOWED_HOSTS=ton-domaine.fr`.
-3. Planifier `make backup` et copier les sauvegardes ailleurs.
+```
+PC (développement) -> pull request -> main -> étiquette vX.Y.Z -> version publiée -> VPS
+```
 
-Derrière un proxy, la limite d'essais du mot de passe porte sur l'ensemble des visiteurs.
+GitHub est la seule source. Rien ne se modifie sur le VPS, et GitHub n'a aucun accès au VPS :
+c'est le VPS qui vient chercher la dernière version publiée, toutes les dix minutes.
 
-## Versions
+**Première installation**, sur le VPS Ubuntu, une fois le DNS pointé vers lui :
 
-Une branche par sujet, une pull request, puis fusion dans `main` quand les contrôles sont verts.
-Les versions sont marquées par des étiquettes (`v0.1.0` : maquette, `v0.2.0` : première version complète).
+```bash
+curl -fsSLo install.sh https://raw.githubusercontent.com/nicolasroche13/Manager-Hub/main/deploy/install.sh
+sudo bash install.sh todo.nicolas-roche.fr
+```
+
+**Publier une version**, depuis `main` sur le PC :
+
+```bash
+make release v=0.3.1
+```
+
+Si les contrôles échouent, rien n'est publié. Si la nouvelle version ne démarre pas sur le VPS,
+la précédente est remise en service avec la base d'avant la mise à jour.
+
+| Sur le VPS | Effet |
+|---|---|
+| `sudo manager-hub status` | Version, dernier échec, dernière sauvegarde |
+| `sudo manager-hub update` | Met à jour tout de suite |
+| `sudo manager-hub backup` | Sauvegarde immédiate (automatique chaque nuit, 30 gardées) |
+| `sudo manager-hub restore <fichier>` | Remet une sauvegarde de `/srv/manager-hub/data/backups` |
+| `sudo manager-hub password` | Change le mot de passe |
+| `sudo manager-hub logs` | Affiche le journal |
+
+Les sauvegardes restent sur le VPS : copie-les aussi ailleurs, chiffrées.
 
 L'organisation du code et les règles de développement sont dans `AGENTS.md`.

@@ -1,0 +1,33 @@
+# Production, sur le VPS. Lancé par deploy/manager-hub, jamais à la main.
+name: manager-hub
+services:
+  app:
+    image: manager-hub:${HUB_VERSION:?}
+    user: "10001:10001"
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      HUB_DB_PATH: /srv/data/hub.db
+      HUB_ALLOWED_HOSTS: ${HUB_DOMAIN:?},127.0.0.1
+      HUB_HTTPS: "true"
+      # Seul Caddy peut joindre ce conteneur : son en-tête d'adresse client est fiable.
+      FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      - ${HUB_DATA:?}:/srv/data
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      HUB_DOMAIN: ${HUB_DOMAIN:?}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  caddy_data:
+  caddy_config:
