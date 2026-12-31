@@ -1,4 +1,5 @@
 # Production, sur le VPS. Lancé par deploy/manager-hub, jamais à la main.
+# Complété par compose.<mode>.yaml, selon la façon dont l'appli est reliée au web.
 name: manager-hub
 services:
   app:
@@ -13,21 +14,7 @@ services:
       HUB_DB_PATH: /srv/data/hub.db
       HUB_ALLOWED_HOSTS: ${HUB_DOMAIN:?},127.0.0.1
       HUB_HTTPS: "true"
-      # Seul Caddy peut joindre ce conteneur : son en-tête d'adresse client est fiable.
+      # Ce conteneur n'est joignable que par le proxy : son en-tête d'adresse client est fiable.
       FORWARDED_ALLOW_IPS: "*"
     volumes:
       - ${HUB_DATA:?}:/srv/data
-  web:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    depends_on: [app]
-    environment:
-      HUB_DOMAIN: ${HUB_DOMAIN:?}
-    ports: ["${HUB_HTTP_PORT:-80}:80", "${HUB_HTTPS_PORT:-443}:443"]
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-volumes:
-  caddy_data:
-  caddy_config:

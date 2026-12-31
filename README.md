@@ -50,8 +50,11 @@ c'est le VPS qui vient chercher la dernière version publiée, toutes les dix mi
 
 ```bash
 curl -fsSLo install.sh https://raw.githubusercontent.com/nicolasroche13/Manager-Hub/main/deploy/install.sh
-sudo bash install.sh todo.nicolas-roche.fr
+sudo bash install.sh hub.exemple.fr
 ```
+
+Si Caddy tourne déjà sur le VPS, directement ou dans Docker, il est utilisé. Le script n'y touche pas :
+il affiche le bloc à ajouter au Caddyfile.
 
 **Publier une version**, depuis `main` sur le PC :
 
@@ -70,6 +73,13 @@ la précédente est remise en service avec la base d'avant la mise à jour.
 | `sudo manager-hub restore <fichier>` | Remet une sauvegarde de `/srv/manager-hub/data/backups` |
 | `sudo manager-hub password` | Change le mot de passe |
 | `sudo manager-hub logs` | Affiche le journal |
+
+**Serveur partagé avec d'autres applications.** Deux fichiers facultatifs dans `/opt/manager-hub`, jamais
+remplacés par une mise à jour :
+
+- `compose.yaml` : configuration propre au serveur. L'image attend le port 8765, l'utilisateur 10001,
+  un volume sur `/srv/data` et les variables `HUB_*` de `deploy/compose.yaml`.
+- `approved-versions` : lignes `vX.Y.Z <commit complet>`. Les autres versions sont ignorées.
 
 Les sauvegardes restent sur le VPS : copie-les aussi ailleurs, chiffrées.
 

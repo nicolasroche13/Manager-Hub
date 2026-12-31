@@ -1,0 +1,4 @@
+# Mode « local » : un serveur web déjà installé sur le VPS relaie vers ce port.
+services:
+  app:
+    ports: ["127.0.0.1:${HUB_PORT:-8765}:8765"]

@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 # Pilote Manager Hub sur le VPS. Commande installée : sudo manager-hub <action>
 set -euo pipefail
+umask 077
+
+# Deux fichiers facultatifs dans BASE, hors des versions, donc jamais remplacés :
+#   compose.yaml       configuration propre au serveur, utilisée à la place de celle du dépôt
+#   approved-versions  lignes « vX.Y.Z <commit complet> » : seules ces versions s'installent
 
 BASE="${HUB_BASE:-/opt/manager-hub}"
 export HUB_DATA="${HUB_DATA:-/srv/manager-hub/data}"
 DEPOT="nicolasroche13/Manager-Hub"
+OUTILS="$(dirname "$(readlink -f "$0")")"
 
 dire() { echo "[manager-hub] $*"; }
 stop() { echo "[manager-hub] ERREUR : $*" >&2; exit 1; }
@@ -12,11 +18,29 @@ stop() { echo "[manager-hub] ERREUR : $*" >&2; exit 1; }
 version() { cat "$BASE/version" 2>/dev/null || true; }
 
 compose() { # compose <version> <arguments...>
-  local v="$1"; shift
-  HUB_VERSION="$v" docker compose --env-file "$BASE/config.env" -f "$BASE/releases/$v/deploy/compose.yaml" "$@"
+  local v="$1" mode; shift
+  if [ -f "$BASE/compose.yaml" ]; then
+    HUB_VERSION="$v" docker compose --env-file "$BASE/config.env" -f "$BASE/compose.yaml" "$@"
+    return
+  fi
+  mode="$(sed -n 's/^HUB_MODE=//p' "$BASE/config.env")"
+  HUB_VERSION="$v" docker compose --env-file "$BASE/config.env" \
+    -f "$BASE/releases/$v/deploy/compose.yaml" -f "$BASE/releases/$v/deploy/compose.${mode:-caddy}.yaml" "$@"
 }
 
-demarrer() { compose "$1" up -d --remove-orphans --wait --wait-timeout 90; }
+demarrer() { compose "$1" up -d --wait --wait-timeout 90; }
+
+copier_base() { # copier_base <destination>
+  python3 "$OUTILS/sqlite-copy.py" "$HUB_DATA/hub.db" "$1"
+  chown 10001:10001 "$1"
+}
+
+# Affiche le commit attendu pour une version, ou rien si elle n'est pas approuvée.
+commit_approuve() {
+  local commit
+  commit="$(awk -v v="$1" '$1 == v {print $2}' "$BASE/approved-versions")"
+  if [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then echo "$commit"; fi
+}
 
 # Remplace la base, application arrêtée.
 remettre_base() {
@@ -25,7 +49,7 @@ remettre_base() {
 }
 
 mettre_a_jour() {
-  local demande="${1:-}" actuelle cible dossier copie=""
+  local demande="${1:-}" actuelle cible dossier approuve="" copie=""
   exec 9>"$BASE/verrou"
   flock -n 9 || stop "une autre opération est en cours."
   actuelle="$(version)"
@@ -33,6 +57,14 @@ mettre_a_jour() {
   # La dernière « release » GitHub n'existe que si tous les contrôles ont réussi.
   cible="${demande:-$(curl -fsS --max-time 20 "https://api.github.com/repos/$DEPOT/releases/latest" | jq -r .tag_name)}"
   [[ "$cible" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "version inattendue : $cible"
+  if [ -f "$BASE/approved-versions" ]; then
+    approuve="$(commit_approuve "$cible")"
+    if [ -z "$approuve" ]; then
+      [ -z "$demande" ] || stop "$cible n'est pas approuvée dans $BASE/approved-versions."
+      dire "$cible est disponible mais pas encore approuvée."
+      return
+    fi
+  fi
   if [ "$cible" = "$actuelle" ]; then dire "Déjà à jour ($actuelle)."; return; fi
   if [ -n "$actuelle" ] && [ "$(printf '%s\n' "$actuelle" "$cible" | sort -V | tail -1)" != "$cible" ]; then
     stop "$cible est plus ancienne que $actuelle. Publie plutôt une version corrective."
@@ -45,6 +77,9 @@ mettre_a_jour() {
   dire "Préparation de $cible (version en service : ${actuelle:-aucune})"
   git -C "$BASE/depot.git" fetch -q --prune origin '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
   git -C "$BASE/depot.git" merge-base --is-ancestor "$cible" main || stop "$cible ne vient pas de main."
+  if [ -n "$approuve" ] && [ "$(git -C "$BASE/depot.git" rev-parse "$cible^{commit}")" != "$approuve" ]; then
+    stop "l'étiquette $cible ne désigne pas le commit approuvé."
+  fi
   dossier="$BASE/releases/$cible"
   rm -rf "$dossier"; mkdir -p "$dossier"
   git -C "$BASE/depot.git" archive "$cible" | tar -x -C "$dossier"
@@ -55,8 +90,12 @@ mettre_a_jour() {
     compose "$actuelle" stop app
     if [ -f "$HUB_DATA/hub.db" ]; then
       mkdir -p "$HUB_DATA/backups"
-      copie="$HUB_DATA/backups/avant-$cible.db"
-      install -o 10001 -g 10001 -m 600 "$HUB_DATA/hub.db" "$copie"
+      # Nom daté : un nouvel essai de la même version ne bute pas sur l'ancienne copie.
+      copie="$HUB_DATA/backups/avant-$cible-$(date +%Y%m%d-%H%M%S).db"
+      if ! copier_base "$copie"; then
+        demarrer "$actuelle" || true
+        stop "copie de la base impossible, mise à jour annulée. $actuelle est relancée."
+      fi
     fi
   fi
 
@@ -89,7 +128,7 @@ nettoyer() {
       docker image rm "manager-hub:$v" >/dev/null 2>&1 || true
     fi
   done
-  docker image prune -f >/dev/null
+  # Pas de « docker image prune » : le serveur héberge d'autres applications.
 }
 
 restaurer() {
@@ -98,8 +137,12 @@ restaurer() {
   [ -f "$fichier" ] || stop "indique une sauvegarde, par exemple : $(ls -t "$HUB_DATA"/backups/*.db 2>/dev/null | head -1)"
   exec 9>"$BASE/verrou"
   flock -n 9 || stop "une autre opération est en cours."
+  python3 "$OUTILS/sqlite-copy.py" --check "$fichier"
   compose "$v" stop app
-  cp "$HUB_DATA/hub.db" "$HUB_DATA/backups/avant-restauration-$(date +%Y%m%d-%H%M%S).db"
+  if ! copier_base "$HUB_DATA/backups/avant-restauration-$(date +%Y%m%d-%H%M%S).db"; then
+    demarrer "$v" || true
+    stop "copie de la base actuelle impossible, restauration annulée."
+  fi
   remettre_base "$fichier"
   demarrer "$v"
   dire "Base restaurée depuis $fichier."
