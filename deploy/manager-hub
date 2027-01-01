@@ -3,9 +3,10 @@
 set -euo pipefail
 umask 077
 
-# Deux fichiers facultatifs dans BASE, hors des versions, donc jamais remplacés :
+# Trois fichiers facultatifs dans BASE, hors des versions, donc jamais remplacés :
 #   compose.yaml       configuration propre au serveur, utilisée à la place de celle du dépôt
 #   approved-versions  lignes « vX.Y.Z <commit complet> » : seules ces versions s'installent
+#   github-token       jeton GitHub en lecture seule, nécessaire si le dépôt est privé
 
 BASE="${HUB_BASE:-/opt/manager-hub}"
 export HUB_DATA="${HUB_DATA:-/srv/manager-hub/data}"
@@ -35,6 +36,37 @@ copier_base() { # copier_base <destination>
   chown 10001:10001 "$1"
 }
 
+# Affiche le jeton GitHub, ou rien s'il n'y en a pas. Il ne passe jamais en argument d'une commande.
+lire_jeton() {
+  local fichier="$BASE/github-token" jeton
+  [ -e "$fichier" ] || return 0
+  [[ "$(stat -Lc %a "$fichier")" =~ ^[46]00$ ]] || stop "protège le jeton : sudo chmod 600 $fichier"
+  jeton="$(tr -d '[:space:]' <"$fichier")"
+  [[ "$jeton" =~ ^[A-Za-z0-9_]+$ ]] || stop "le contenu de $fichier n'est pas un jeton GitHub."
+  echo "$jeton"
+}
+
+derniere_version() { # derniere_version <jeton>
+  local url="https://api.github.com/repos/$DEPOT/releases/latest"
+  if [ -n "$1" ]; then
+    printf 'header = "Authorization: Bearer %s"\n' "$1" | curl -fsS --max-time 20 -K - "$url"
+  else
+    curl -fsS --max-time 20 "$url"
+  fi | jq -r .tag_name
+}
+
+recuperer_depot() { # recuperer_depot <jeton>
+  (
+    export GIT_TERMINAL_PROMPT=0
+    if [ -n "$1" ]; then
+      export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+      GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$1" | base64 -w0)"
+      export GIT_CONFIG_VALUE_0
+    fi
+    git -C "$BASE/depot.git" fetch -q --prune origin '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
+  )
+}
+
 # Affiche le commit attendu pour une version, ou rien si elle n'est pas approuvée.
 commit_approuve() {
   local commit
@@ -49,13 +81,15 @@ remettre_base() {
 }
 
 mettre_a_jour() {
-  local demande="${1:-}" actuelle cible dossier approuve="" copie=""
+  local demande="${1:-}" actuelle cible dossier jeton approuve="" copie=""
   exec 9>"$BASE/verrou"
   flock -n 9 || stop "une autre opération est en cours."
   actuelle="$(version)"
 
   # La dernière « release » GitHub n'existe que si tous les contrôles ont réussi.
-  cible="${demande:-$(curl -fsS --max-time 20 "https://api.github.com/repos/$DEPOT/releases/latest" | jq -r .tag_name)}"
+  jeton="$(lire_jeton)"
+  cible="${demande:-$(derniere_version "$jeton")}" ||
+    stop "GitHub ne répond pas ou refuse l'accès. Si le dépôt est privé, vérifie $BASE/github-token."
   [[ "$cible" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "version inattendue : $cible"
   if [ -f "$BASE/approved-versions" ]; then
     approuve="$(commit_approuve "$cible")"
@@ -75,7 +109,8 @@ mettre_a_jour() {
   fi
 
   dire "Préparation de $cible (version en service : ${actuelle:-aucune})"
-  git -C "$BASE/depot.git" fetch -q --prune origin '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
+  recuperer_depot "$jeton" ||
+    stop "téléchargement impossible. Si le dépôt est privé, vérifie $BASE/github-token."
   git -C "$BASE/depot.git" merge-base --is-ancestor "$cible" main || stop "$cible ne vient pas de main."
   if [ -n "$approuve" ] && [ "$(git -C "$BASE/depot.git" rev-parse "$cible^{commit}")" != "$approuve" ]; then
     stop "l'étiquette $cible ne désigne pas le commit approuvé."
