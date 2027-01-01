@@ -79,12 +79,16 @@ la précédente est remise en service avec la base d'avant la mise à jour.
 | `sudo manager-hub password` | Change le mot de passe |
 | `sudo manager-hub logs` | Affiche le journal |
 
-**Serveur partagé avec d'autres applications.** Deux fichiers facultatifs dans `/opt/manager-hub`, jamais
+**Serveur partagé avec d'autres applications.** Trois fichiers facultatifs dans `/opt/manager-hub`, jamais
 remplacés par une mise à jour :
 
 - `compose.yaml` : configuration propre au serveur. L'image attend le port 8765, l'utilisateur 10001,
   un volume sur `/srv/data` et les variables `HUB_*` de `deploy/compose.yaml`.
 - `approved-versions` : lignes `vX.Y.Z <commit complet>`. Les autres versions sont ignorées.
+- `github-token` : nécessaire si le dépôt est privé. Jeton GitHub « fine-grained », limité à ce dépôt, avec
+  la seule permission `Contents: Read-only`. Propriétaire root, droits 600. À remplacer avant son expiration.
+
+`install.sh` ne gère que le dépôt public.
 
 Les sauvegardes restent sur le VPS : copie-les aussi ailleurs, chiffrées.
 
